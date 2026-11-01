@@ -1,0 +1,46 @@
+#H: load application settings and environment variables
+"""Application configuration loaded from environment variables."""
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    # ─── App ───
+    APP_NAME: str = "EcoCert AI"
+    APP_ENV: str = "development"
+    APP_DEBUG: bool = True
+    SECRET_KEY: str = ""
+
+    # ─── Database ───
+    DATABASE_URL: str = "postgresql+psycopg2://ecocert:ecocert_dev_password@localhost:5432/ecocert"
+
+    # ─── Redis ───
+    REDIS_URL: str = "redis://localhost:6379/0"
+
+    # ─── JWT ───
+    JWT_ALGORITHM: str = "HS256"
+    JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440  # 24h
+
+    # ─── Ollama (Local LLM) ───
+    OLLAMA_HOST: str = "http://localhost:11434"
+    OLLAMA_MODEL: str = "mistral:7b"
+
+    # ─── File Upload ───
+    UPLOAD_DIR: str = "./storage"
+    MAX_FILE_SIZE_MB: int = 10
+    ALLOWED_EXTENSIONS: str = "pdf,csv"
+
+    # ─── Email (Optional - Mailtrap for dev) ───
+    SMTP_HOST: str = "smtp.mailtrap.io"
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    FROM_EMAIL: str = ""
+
+    # ─── CORS ───
+    CORS_ORIGINS: str = "http://localhost:8080,http://localhost:3000"
+
+    model_config = SettingsConfigDict(env_file=".env", case_sensitive=True)
+
+
+settings = Settings()

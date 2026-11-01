@@ -1,0 +1,68 @@
+services:
+
+  backend:
+    build: ./backend
+    container_name: ecocert_backend
+    ports:
+      - "8000:8000"
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      APP_DEBUG: ${APP_DEBUG:-true}
+      SECRET_KEY: ${SECRET_KEY:-dev-only-change-this-secret}
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-ecocert}:${POSTGRES_PASSWORD:-ecocert_dev_password}@db:5432/${POSTGRES_DB:-ecocert}
+      REDIS_URL: redis://redis:6379/0
+      OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-mistral:7b}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://localhost:3000}
+    volumes:
+      - ./backend:/app
+      - ./storage:/app/storage
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    container_name: ecocert_frontend
+    ports:
+      - "8080:8080"
+    depends_on:
+      - backend
+
+  db:
+    image: postgres:16
+    container_name: ecocert_db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ecocert}
+      POSTGRES_USER: ${POSTGRES_USER:-ecocert}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ecocert_dev_password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: ecocert_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  postgres_data:
+  redis_data:
