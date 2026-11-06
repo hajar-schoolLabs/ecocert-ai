@@ -31,3 +31,10 @@ docker compose ps
 docker compose logs -f backend
 docker compose down
 ```
+Test the standards api:
+
+```powershell
+docker compose exec backend pytest -q tests/test_standards_routes.py
+```
+# Access the api documentation
+http://localhost:8000/docs
