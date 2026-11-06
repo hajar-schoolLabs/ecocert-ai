@@ -1,0 +1,6 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      args:
+        REQUIREMENTS_FILE: requirements-ai.txt

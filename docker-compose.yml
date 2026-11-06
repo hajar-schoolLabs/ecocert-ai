@@ -63,6 +63,15 @@ services:
       timeout: 3s
       retries: 5
 
+  #H: this one for visualizing the database, you can access it at http://localhost:8081 after migrating the models
+  adminer:
+    image: adminer:latest
+    container_name: ecocert_adminer
+    ports:
+      - "8081:8080"
+    depends_on:
+      db:
+        condition: service_healthy
 volumes:
   postgres_data:
   redis_data:
