@@ -1,0 +1,56 @@
+{% from "public/_icons.html" import icon -%}
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="EcoCert : annuaire public des usines certifiées pour leur performance écologique.">
+  <title>{% block title %}EcoCert – Certification écologique industrielle{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', path='favicon.svg') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', path='css/public.css') }}">
+  <script>document.documentElement.classList.add('js');</script>
+</head>
+<body>
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
+
+  {% if USE_MOCK %}
+  <p class="mock-banner">Mode démonstration : données fictives (USE_MOCK=true)</p>
+  {% endif %}
+
+  <header class="site-header">
+    <nav class="nav container" aria-label="Navigation principale">
+      <a href="/" class="brand">
+        <span class="brand-mark">{{ icon('leaf', 20) }}</span> EcoCert
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Ouvrir le menu">
+        {{ icon('menu', 22) }}
+      </button>
+      <div class="nav-links" id="nav-links">
+        <a href="/" {% if active == 'home' %}aria-current="page"{% endif %}>Accueil</a>
+        <a href="/standards" {% if active == 'standards' %}aria-current="page"{% endif %}>Standards</a>
+        <a href="/usines" {% if active == 'factories' %}aria-current="page"{% endif %}>Usines certifiées</a>
+        <a href="{{ APP_URL }}" class="btn btn-peach btn-sm">Espace connecté</a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="contenu">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>© 2026 EcoCert – Certification écologique industrielle. Projet universitaire.</p>
+      <div class="footer-links">
+        <a href="/standards">Standards</a>
+        <a href="/usines">Usines certifiées</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="{{ url_for('static', path='js/public.js') }}" defer></script>
+</body>
+</html>

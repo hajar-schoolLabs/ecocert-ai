@@ -1,0 +1,47 @@
+{% extends "public/base.html" %}
+{% from "public/_icons.html" import icon %}
+
+{% block title %}Standards – EcoCert{% endblock %}
+
+{% block content %}
+<section class="container page">
+  <h1 class="page-title">Standards de certification</h1>
+  <p class="page-intro">Chaque standard fixe des seuils maximaux par polluant et la liste des documents à fournir.</p>
+
+  {% if error %}
+  <div class="state state-error" role="alert">
+    {{ icon('alert', 28) }}
+    <p>Impossible de joindre l'API. Vérifiez que le backend tourne sur le port 8000.</p>
+  </div>
+  {% elif not standards %}
+  <div class="state" role="status">
+    {{ icon('search-x', 28) }}
+    <p>Aucun standard publié pour le moment.</p>
+  </div>
+  {% else %}
+  <div class="grid-2">
+    {% for s in standards %}
+    <article class="card card-sand card-static">
+      <p class="kicker">{{ s.sector }}</p>
+      <h2 class="card-title">{{ s.label_name }}</h2>
+      {% if s.description %}<p class="muted-ink">{{ s.description }}</p>{% endif %}
+
+      <h3 class="small-title">Seuils maximaux ({{ THRESHOLD_UNIT }})</h3>
+      <ul class="chips">
+        {% for pollutant, limit in s.thresholds.items() %}
+        <li class="chip">{{ pollutant }} ≤ {{ limit }}</li>
+        {% endfor %}
+      </ul>
+
+      <h3 class="small-title">Documents exigés</h3>
+      <ul class="doc-list">
+        {% for d in s.required_documents %}
+        <li>{{ icon('file-check', 16) }} {{ DOCUMENT_LABELS.get(d, d) }}</li>
+        {% endfor %}
+      </ul>
+    </article>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

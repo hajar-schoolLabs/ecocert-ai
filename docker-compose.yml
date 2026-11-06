@@ -30,6 +30,11 @@ services:
     container_name: ecocert_frontend
     ports:
       - "8080:8080"
+    environment:
+      USE_MOCK: "true"
+      API_URL: http://backend:8000
+    volumes:
+      - ./frontend:/app
     depends_on:
       - backend
 
@@ -49,7 +54,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
-
+      
   redis:
     image: redis:7-alpine
     container_name: ecocert_redis

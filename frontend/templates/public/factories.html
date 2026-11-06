@@ -1,0 +1,38 @@
+{% extends "public/base.html" %}
+{% from "public/_icons.html" import icon %}
+
+{% block title %}Usines certifiées – EcoCert{% endblock %}
+
+{% block content %}
+<section class="container page">
+  <h1 class="page-title">Usines certifiées</h1>
+  <p class="page-intro">Recherchez une usine par nom, secteur ou pays.</p>
+
+  <form class="search-form" id="search-form" action="/usines" method="get" role="search">
+    <div class="field field-search">
+      <label for="q" class="sr-only">Nom de l'usine</label>
+      <span class="field-icon">{{ icon('search', 18) }}</span>
+      <input id="q" name="q" type="search" value="{{ q }}" placeholder="Nom de l'usine" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="sector" class="sr-only">Secteur</label>
+      <select id="sector" name="sector">
+        <option value="">Tous les secteurs</option>
+        {% for s in sectors %}<option value="{{ s }}" {% if s == sector %}selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="country" class="sr-only">Pays</label>
+      <select id="country" name="country">
+        <option value="">Tous les pays</option>
+        {% for c in countries %}<option value="{{ c }}" {% if c == country %}selected{% endif %}>{{ c }}</option>{% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-peach search-submit">Rechercher</button>
+  </form>
+
+  <div id="results" aria-live="polite">
+    {% include "public/_factory_results.html" %}
+  </div>
+</section>
+{% endblock %}
