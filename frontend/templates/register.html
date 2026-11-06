@@ -1,0 +1,75 @@
+{% extends "auth_base.html" %}
+
+{% block auth_content %}
+<h1 class="h4 text-center mb-1">Create your factory account</h1>
+<p class="text-secondary text-center mb-4">Your account and your factory information.</p>
+
+<div id="page-alert"></div>
+
+<form id="register-form" novalidate>
+    <h2 class="h6 mb-3">Your account</h2>
+    <div class="row g-3 mb-4">
+        <div class="col-md-6">
+            <label class="form-label" for="name">Full name</label>
+            <input class="form-control" id="name" name="name" maxlength="150" autocomplete="name" required>
+            <div class="invalid-feedback">Please enter your name.</div>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="email">Email</label>
+            <input class="form-control" type="email" id="email" name="email" maxlength="255" autocomplete="username" required>
+            <div class="invalid-feedback">Please enter a valid email address.</div>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="password">Password</label>
+            <input class="form-control" type="password" id="password" name="password" minlength="8" autocomplete="new-password" required>
+            <div class="invalid-feedback">Use at least 8 characters.</div>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="confirm_password">Confirm password</label>
+            <input class="form-control" type="password" id="confirm_password" name="confirm_password" autocomplete="new-password" required>
+            <div class="invalid-feedback">The passwords do not match.</div>
+        </div>
+    </div>
+
+    <h2 class="h6 mb-3">Your factory</h2>
+    <div class="row g-3 mb-4">
+        <div class="col-md-6">
+            <label class="form-label" for="factory_name">Factory name</label>
+            <input class="form-control" id="factory_name" name="factory_name" maxlength="200" required>
+            <div class="invalid-feedback">Please enter the factory name.</div>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="sector">Sector</label>
+            <select class="form-select" id="sector" name="sector" required>
+                <option value="">Choose a sector</option>
+            </select>
+            <div class="invalid-feedback">Please choose a sector.</div>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="country">Country</label>
+            <input class="form-control" id="country" name="country" maxlength="100" autocomplete="country-name" required>
+            <div class="invalid-feedback">Please enter the country.</div>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="phone">Phone <span class="text-secondary">(optional)</span></label>
+            <input class="form-control" type="tel" id="phone" name="phone" maxlength="30" autocomplete="tel">
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="technical_contact">Technical contact <span class="text-secondary">(optional)</span></label>
+            <input class="form-control" id="technical_contact" name="technical_contact" maxlength="150">
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="address">Address <span class="text-secondary">(optional)</span></label>
+            <input class="form-control" id="address" name="address" autocomplete="street-address">
+        </div>
+    </div>
+
+    <button class="btn btn-primary w-100" type="submit" id="register-button">Create my account</button>
+</form>
+
+<p class="text-center mt-4 mb-0">Already registered? <a href="/login">Sign in</a></p>
+{% endblock %}
+
+{% block page_scripts %}
+<script src="{{ url_for('static', path='js/pages/register.js') }}"></script>
+{% endblock %}

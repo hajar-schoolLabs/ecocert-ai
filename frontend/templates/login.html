@@ -1,0 +1,28 @@
+{% extends "auth_base.html" %}
+
+{% block auth_content %}
+<h1 class="h4 text-center mb-1">Welcome back</h1>
+<p class="text-secondary text-center mb-4">Sign in to your factory space.</p>
+
+<div id="page-alert"></div>
+
+<form id="login-form" novalidate>
+    <div class="mb-3">
+        <label class="form-label" for="email">Email</label>
+        <input class="form-control" type="email" id="email" name="email" autocomplete="username" required>
+        <div class="invalid-feedback">Please enter a valid email address.</div>
+    </div>
+    <div class="mb-4">
+        <label class="form-label" for="password">Password</label>
+        <input class="form-control" type="password" id="password" name="password" autocomplete="current-password" required>
+        <div class="invalid-feedback">Please enter your password.</div>
+    </div>
+    <button class="btn btn-primary w-100" type="submit" id="login-button">Sign in</button>
+</form>
+
+<p class="text-center mt-4 mb-0">No account yet? <a href="/register">Create one</a></p>
+{% endblock %}
+
+{% block page_scripts %}
+<script src="{{ url_for('static', path='js/pages/login.js') }}"></script>
+{% endblock %}
