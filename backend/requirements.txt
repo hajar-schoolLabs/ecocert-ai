@@ -14,11 +14,6 @@ pydantic-settings==2.5.2
 python-jose[cryptography]==3.3.0
 passlib[bcrypt]==1.7.4
 
-# ═══ AI / CrewAI ═══
-crewai==0.76.0
-crewai-tools==0.13.0
-ollama==0.3.3
-
 # ═══ Document Parsing ═══
 pdfplumber==0.11.4
 pandas==2.2.3

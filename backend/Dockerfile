@@ -10,9 +10,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
-# Python deps
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Python deps. Use requirements-ai.txt for the optional AI image.
+ARG REQUIREMENTS_FILE=requirements.txt
+COPY requirements.txt requirements-ai.txt ./
+RUN pip install --no-cache-dir -r ${REQUIREMENTS_FILE}
 
 # App code
 COPY . .
