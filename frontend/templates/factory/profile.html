@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card">
+    <div class="card-body p-4">
+        <h2 class="card-title mb-3">Factory information</h2>
+        <div id="profile-state"></div>
+
+        <form id="profile-form" novalidate hidden>
+            <div class="row g-3 mb-4">
+                <div class="col-md-6">
+                    <label class="form-label" for="name">Factory name</label>
+                    <input class="form-control" id="name" name="name" maxlength="200" required>
+                    <div class="invalid-feedback">Please enter the factory name.</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="sector">Sector</label>
+                    <select class="form-select" id="sector" name="sector" required></select>
+                    <div class="invalid-feedback">Please choose a sector.</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="country">Country</label>
+                    <input class="form-control" id="country" name="country" maxlength="100" required>
+                    <div class="invalid-feedback">Please enter the country.</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="phone">Phone</label>
+                    <input class="form-control" type="tel" id="phone" name="phone" maxlength="30">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="technical_contact">Technical contact</label>
+                    <input class="form-control" id="technical_contact" name="technical_contact" maxlength="150">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="account_email">Account email</label>
+                    <input class="form-control" id="account_email" readonly disabled>
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="address">Address</label>
+                    <textarea class="form-control" id="address" name="address" rows="2"></textarea>
+                </div>
+            </div>
+            <button class="btn btn-primary" type="submit" id="save-button">Save changes</button>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block page_scripts %}
+<script src="{{ url_for('static', path='js/pages/profile.js') }}"></script>
+{% endblock %}
