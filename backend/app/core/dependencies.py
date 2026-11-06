@@ -4,7 +4,7 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
+from app.models.enums import UserRole
 from app.core.database import get_db
 from app.core.security import decode_access_token
 
@@ -25,7 +25,14 @@ def get_current_user(
             detail="Invalid or expired token",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    user_id = int(payload["sub"])
+    try:
+        user_id = int(payload["sub"])
+    except (TypeError, ValueError):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token subject",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from None
     user = db.query(User).filter(User.id == user_id).first()
     if not user or not user.is_active:
         raise HTTPException(
@@ -37,7 +44,7 @@ def get_current_user(
 
 def require_admin(user=Depends(get_current_user)):
     """Require the current user to be an admin."""
-    if user.role != "admin":
+    if user.role != UserRole.ADMIN:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Admin access required",
@@ -47,7 +54,7 @@ def require_admin(user=Depends(get_current_user)):
 
 def require_factory(user=Depends(get_current_user)):
     """Require the current user to be a factory."""
-    if user.role != "factory":
+    if user.role != UserRole.FACTORY:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Factory access required",
