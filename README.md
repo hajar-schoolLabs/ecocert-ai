@@ -22,7 +22,28 @@ docker compose -f docker-compose.yml -f docker-compose.ai.yml up --build -d
 
 The AI override changes only the backend build argument to install
 `backend/requirements-ai.txt`, which includes the core requirements plus
-CrewAI, CrewAI Tools, and the Ollama client.
+the Ollama client. It also starts Ollama in Docker and connects the backend to it through the internal `ollama:11434` service address.
+
+Download the configured model into the Ollama container:
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.ai.yml exec ollama ollama pull mistral:7b
+```
+
+Verify the model:
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.ai.yml exec ollama ollama list
+```
+
+Create the development admin used for manual API testing:
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.ai.yml exec backend python /scripts/create_admin.py
+```
+
+Default credentials are `admin@ecocert.local` and `admin123`. Override them
+with `ADMIN_EMAIL` and `ADMIN_PASSWORD` when running the command.
 
 Other useful commands:
 

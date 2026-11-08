@@ -9,6 +9,7 @@ services:
       APP_ENV: ${APP_ENV:-development}
       APP_DEBUG: ${APP_DEBUG:-true}
       SECRET_KEY: ${SECRET_KEY:-dev-only-change-this-secret}
+      AI_ENABLED: ${AI_ENABLED:-false}
       DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-ecocert}:${POSTGRES_PASSWORD:-ecocert_dev_password}@db:5432/${POSTGRES_DB:-ecocert}
       REDIS_URL: redis://redis:6379/0
       OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
@@ -17,6 +18,7 @@ services:
     volumes:
       - ./backend:/app
       - ./storage:/app/storage
+      - ./scripts:/scripts:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:

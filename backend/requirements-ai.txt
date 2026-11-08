@@ -3,6 +3,6 @@
 -r requirements.txt
 
 # CrewAI + Ollama
-crewai==0.76.0
-crewai-tools==0.13.2
+# crewai==0.76.0
+# crewai-tools==0.13.2
 ollama==0.3.3
