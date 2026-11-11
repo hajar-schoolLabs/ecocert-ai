@@ -1,5 +1,6 @@
 import os
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from threading import Barrier
 from urllib.parse import urlparse
 
@@ -289,3 +290,139 @@ def test_draft_creation_and_concurrent_duplicate_on_isolated_postgres(
             .count()
             == 1
         )
+
+
+def test_factory_list_pagination_and_detail_isolation_on_postgres(
+    test_session_factory,
+):
+    with test_session_factory() as db:
+        first_user = User(
+            name="Listing Factory One",
+            email="listing-one@example.test",
+            password_hash="not-used",
+            role=UserRole.FACTORY,
+            is_active=True,
+        )
+        second_user = User(
+            name="Listing Factory Two",
+            email="listing-two@example.test",
+            password_hash="not-used",
+            role=UserRole.FACTORY,
+            is_active=True,
+        )
+        db.add_all([first_user, second_user])
+        db.flush()
+        standard = Standard(
+            name="Listing Integration Standard",
+            description="PostgreSQL listing test",
+            sector="cement",
+            created_by=first_user.id,
+        )
+        db.add(standard)
+        db.flush()
+        first_factory = Factory(
+            user_id=first_user.id,
+            name="Listing Factory One Ltd",
+            sector="cement",
+            country="FR",
+        )
+        second_factory = Factory(
+            user_id=second_user.id,
+            name="Listing Factory Two Ltd",
+            sector="cement",
+            country="FR",
+        )
+        versions = [
+            StandardVersion(
+                standard_id=standard.id,
+                version_number=version_number,
+                status=StandardStatus.PUBLISHED,
+            )
+            for version_number in range(1, 4)
+        ]
+        db.add_all([first_factory, second_factory, *versions])
+        db.flush()
+        first_user_id = first_user.id
+        second_user_id = second_user.id
+        version_ids = [version.id for version in versions]
+        db.commit()
+
+    def override_get_db():
+        with test_session_factory() as db:
+            yield db
+
+    app.dependency_overrides[get_db] = override_get_db
+    client = TestClient(app)
+    tokens = {
+        first_user_id: create_access_token({"sub": str(first_user_id)}),
+        second_user_id: create_access_token({"sub": str(second_user_id)}),
+    }
+
+    def create_factory_applications(user_id):
+        created_ids = []
+        for version_id in version_ids:
+            response = client.post(
+                "/api/demandes/",
+                headers={"Authorization": f"Bearer {tokens[user_id]}"},
+                json={"standard_version_id": version_id},
+            )
+            assert response.status_code == 201
+            created_ids.append(response.json()["id"])
+        return created_ids
+
+    first_application_ids = create_factory_applications(first_user_id)
+    second_application_ids = create_factory_applications(second_user_id)
+
+    same_created_at = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    with test_session_factory() as db:
+        db.query(Application).filter(
+            Application.id.in_(first_application_ids + second_application_ids)
+        ).update(
+            {Application.created_at: same_created_at},
+            synchronize_session=False,
+        )
+        db.commit()
+
+    first_headers = {"Authorization": f"Bearer {tokens[first_user_id]}"}
+    first_page = client.get(
+        "/api/demandes/?skip=0&limit=2",
+        headers=first_headers,
+    )
+    second_page = client.get(
+        "/api/demandes/?skip=2&limit=2",
+        headers=first_headers,
+    )
+    assert first_page.status_code == 200
+    assert second_page.status_code == 200
+    first_page_ids = [application["id"] for application in first_page.json()]
+    second_page_ids = [application["id"] for application in second_page.json()]
+    assert first_page_ids == sorted(first_application_ids, reverse=True)[:2]
+    assert second_page_ids == sorted(first_application_ids, reverse=True)[2:]
+    assert set(first_page_ids + second_page_ids) == set(first_application_ids)
+
+    second_factory_list = client.get(
+        "/api/demandes/",
+        headers={"Authorization": f"Bearer {tokens[second_user_id]}"},
+    )
+    assert second_factory_list.status_code == 200
+    second_factory_ids = [
+        application["id"] for application in second_factory_list.json()
+    ]
+    assert set(second_factory_ids) == set(second_application_ids)
+    assert set(second_factory_ids).isdisjoint(first_application_ids)
+
+    own_detail = client.get(
+        f"/api/demandes/{first_application_ids[0]}",
+        headers=first_headers,
+    )
+    assert own_detail.status_code == 200
+    assert own_detail.json()["id"] == first_application_ids[0]
+    assert own_detail.json()["factory_id"] != second_factory_list.json()[0][
+        "factory_id"
+    ]
+
+    other_factory_detail = client.get(
+        f"/api/demandes/{second_application_ids[0]}",
+        headers=first_headers,
+    )
+    assert other_factory_detail.status_code == 404

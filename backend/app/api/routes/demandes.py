@@ -1,6 +1,8 @@
 """Certification application endpoints."""
 
-from fastapi import APIRouter, Depends
+from typing import List
+
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -27,5 +29,30 @@ def create_draft(
 
 
 @router.get("/")
-def list_demandes():
-    return []
+def list_demandes(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_factory),
+) -> List[ApplicationRead]:
+    """List the authenticated factory's applications."""
+    return application_service.list_applications(
+        db,
+        user.id,
+        skip=skip,
+        limit=limit,
+    )
+
+
+@router.get("/{application_id}", response_model=ApplicationRead)
+def get_demande(
+    application_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_factory),
+):
+    """Get one application belonging to the authenticated factory."""
+    return application_service.get_application(
+        db,
+        user.id,
+        application_id,
+    )
