@@ -1,13 +1,15 @@
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     Column,
     DateTime,
     Enum,
     ForeignKey,
+    Index,
     Integer,
-    BigInteger,
     String,
     func,
+    text,
 )
 from sqlalchemy.orm import relationship
 
@@ -22,6 +24,13 @@ class Document(Base):
         CheckConstraint(
             "size_bytes > 0",
             name="ck_document_size_positive",
+        ),
+        Index(
+            "uq_document_active_application_type",
+            "application_id",
+            "document_type",
+            unique=True,
+            postgresql_where=text("superseded_at IS NULL"),
         ),
     )
 
@@ -52,7 +61,29 @@ class Document(Base):
         server_default=func.now(),
     )
 
+    superseded_at = Column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+    requested_by_decision_id = Column(
+        Integer,
+        ForeignKey("decision.id", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
+    )
+
     application = relationship(
         "Application",
         back_populates="documents",
+    )
+
+    requested_by_decision = relationship(
+        "Decision",
+        foreign_keys=[requested_by_decision_id],
+    )
+
+    analysis_links = relationship(
+        "AnalysisDocument",
+        back_populates="document",
     )
