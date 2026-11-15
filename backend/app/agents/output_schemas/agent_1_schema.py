@@ -22,6 +22,12 @@ class StandardCriteria(BaseModel):
         description="Other requirements (ISO 14001, annual report, etc.)"
     )
 
+    @field_validator("permit_required", "inspection_required", mode="before")
+    @classmethod
+    def replace_null_boolean(cls, value):
+        """Use the declared default when the model explicitly returns null."""
+        return True if value is None else value
+
     @field_validator("pollutants")
     @classmethod
     def validate_main_pollutants(cls, v):

@@ -5,6 +5,7 @@ Extracts structured emission thresholds from a certification standard PDF.
 Runs ONCE per StandardVersion creation. Result is cached in StandardVersion.extracted_criteria.
 """
 import json
+import re
 from pathlib import Path
 
 from loguru import logger
@@ -21,12 +22,71 @@ def _load_prompt() -> str:
         return f.read()
 
 
-def _truncate_text(text: str, max_chars: int = 12000) -> str:
-    """Truncate to stay within LLM context window."""
+def _select_relevant_text(text: str, max_chars: int = 12000) -> str:
+    """Keep the introduction and emission-related sections from the full document."""
     if len(text) <= max_chars:
         return text
-    logger.warning(f"Document too long ({len(text)} chars), truncating to {max_chars}")
-    return text[:max_chars]
+
+    anchor_pattern = re.compile(
+        r"\b(?:NOx|SO2|PM|HCl|HF|TOC)\b|"
+        r"particulate matter|mg\s*/\s*Nm(?:3|³)|"
+        r"emission limits?|stack emissions?",
+        re.IGNORECASE,
+    )
+    windows = []
+    for match in anchor_pattern.finditer(text):
+        start = max(0, match.start() - 700)
+        end = min(len(text), match.end() + 900)
+        windows.append((start, end))
+
+    ranked_windows = sorted(
+        windows,
+        key=lambda window: (
+            -bool(
+                re.search(
+                    r"mg\s*/\s*Nm(?:3|³)",
+                    text[window[0] : window[1]],
+                    re.IGNORECASE,
+                )
+            ),
+            -len(
+                re.findall(
+                    r"mg\s*/\s*Nm(?:3|³)|NOx|SO2|PM|HCl|HF|TOC",
+                    text[window[0] : window[1]],
+                    re.IGNORECASE,
+                )
+            ),
+            window[0],
+        ),
+    )
+    introduction_size = min(2000, max_chars // 4)
+    selected = [(0, introduction_size)]
+    remaining = max_chars - introduction_size
+    separator_size = len("\n\n[... relevant section ...]\n\n")
+    for start, end in ranked_windows:
+        if start < introduction_size:
+            start = introduction_size
+        if start >= end or remaining <= 0:
+            continue
+        if any(start < selected_end and end > selected_start
+               for selected_start, selected_end in selected):
+            continue
+        length = min(end - start, remaining - separator_size)
+        if length <= 0:
+            break
+        selected.append((start, start + length))
+        remaining -= length + separator_size
+
+    selected.sort()
+    result = "\n\n[... relevant section ...]\n\n".join(
+        text[start:end] for start, end in selected
+    )
+    if len(result) > max_chars:
+        result = result[:max_chars]
+    logger.warning(
+        f"Document too long ({len(text)} chars), selected {len(result)} relevant chars"
+    )
+    return result
 
 
 def run_agent_1(document_text: str) -> StandardCriteria:
@@ -47,11 +107,11 @@ def run_agent_1(document_text: str) -> StandardCriteria:
         raise ValueError("Document text is empty or too short to analyze")
 
     prompt_template = _load_prompt()
-    truncated_text = _truncate_text(document_text)
-    prompt = prompt_template.replace("{document_text}", truncated_text)
+    selected_text = _select_relevant_text(document_text)
+    prompt = prompt_template.replace("{document_text}", selected_text)
 
     logger.info(f" Agent 1 - Calling Ollama ({settings.OLLAMA_MODEL})")
-    logger.info(f" Document size: {len(truncated_text)} chars")
+    logger.info(f" Document size: {len(selected_text)} chars")
 
     try:
         import ollama
