@@ -32,8 +32,10 @@ services:
     container_name: ecocert_frontend
     ports:
       - "8080:8080"
-    depends_on:
-      - backend
+    volumes:
+      - ./frontend:/app
+    environment:
+      WATCHFILES_FORCE_POLLING: "true"
 
   db:
     image: postgres:16

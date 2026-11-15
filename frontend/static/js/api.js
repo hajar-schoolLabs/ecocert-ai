@@ -1,0 +1,134 @@
+/*
+ * The only file that talks to the backend.
+ * Pages call functions like API.getApplications() and never use fetch() directly.
+ */
+
+const API_BASE_URL = "http://localhost:8000";
+const TOKEN_KEY = "ecocert_token";
+
+// Every path is defined here, so a future rename is one line.
+const ENDPOINTS = {
+  register: "/api/auth/register",
+  login: "/api/auth/login",
+  me: "/api/auth/me",
+  myFactory: "/api/factories/me",
+  publishedStandards: "/api/standards/published",
+  applications: "/api/applications",
+};
+
+/** An API failure. status 0 means the server could not be reached. */
+class ApiError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+// localStorage only ever holds the sign-in token.
+const TokenStore = {
+  get: () => localStorage.getItem(TOKEN_KEY),
+  set: (token) => localStorage.setItem(TOKEN_KEY, token),
+  clear: () => localStorage.removeItem(TOKEN_KEY),
+};
+
+/** A rejected or expired token means the user has to sign in again. */
+function handleExpiredSession() {
+  TokenStore.clear();
+  window.location.href = "/login?reason=expired";
+}
+
+const SERVER_UNAVAILABLE = "Server unavailable, please try again later";
+
+/** Used only when the server gives no readable "detail". */
+const STATUS_MESSAGES = {
+  401: "Please sign in to continue.",
+  403: "You do not have access to this page.",
+  404: "This item was not found.",
+  409: "This action is not possible in the current state.",
+  413: "This file is too large.",
+  422: "Please check the information you entered.",
+};
+
+/** Turns a FastAPI validation item into a sentence, such as "Email: value is not valid". */
+function readValidationItem(item) {
+  const field = String(item.loc?.at(-1) ?? "").replaceAll("_", " ");
+  const message = String(item.msg ?? "").replace(/^Value error, /, "");
+  return field ? `${field[0].toUpperCase()}${field.slice(1)}: ${message}` : message;
+}
+
+/** Reads FastAPI errors: "detail" is a string, or a list for validation errors. */
+function readErrorMessage(status, data) {
+  if (typeof data?.detail === "string") return data.detail;
+  if (Array.isArray(data?.detail)) return data.detail.map(readValidationItem).join(" ");
+  return STATUS_MESSAGES[status] ?? "Something went wrong on the server. Please try again.";
+}
+
+async function request(path, { method = "GET", json, body, headers = {}, signedIn = true } = {}) {
+  const token = signedIn ? TokenStore.get() : null;
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (json !== undefined) {
+    headers["Content-Type"] = "application/json";
+    body = JSON.stringify(json);
+  }
+
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, { method, headers, body });
+  } catch {
+    throw new ApiError(0, SERVER_UNAVAILABLE);
+  }
+
+  if (response.status === 204) return null;
+  const data = await response.json().catch(() => null);
+
+  if (response.status === 401 && token) {
+    handleExpiredSession();
+  }
+  if (!response.ok) {
+    throw new ApiError(response.status, readErrorMessage(response.status, data));
+  }
+  return data;
+}
+
+const API = {
+  /**
+   * OAuth2 login: the form field is "username" but it holds the email.
+   * signedIn is false so an old token cannot turn a wrong password into "session expired".
+   */
+  login(email, password) {
+    return request(ENDPOINTS.login, {
+      method: "POST",
+      body: new URLSearchParams({ username: email, password }),
+      signedIn: false,
+    });
+  },
+  register(account) {
+    return request(ENDPOINTS.register, { method: "POST", json: account, signedIn: false });
+  },
+  getMe: () => request(ENDPOINTS.me),
+
+  getMyFactory: () => request(ENDPOINTS.myFactory),
+  updateMyFactory: (factory) => request(ENDPOINTS.myFactory, { method: "PUT", json: factory }),
+
+  getPublishedStandards: () => request(ENDPOINTS.publishedStandards),
+
+  getApplications(status = "") {
+    const query = status ? `?status=${encodeURIComponent(status)}` : "";
+    return request(`${ENDPOINTS.applications}${query}`);
+  },
+  getApplication: (id) => request(`${ENDPOINTS.applications}/${id}`),
+  createApplication(standardVersionId) {
+    return request(ENDPOINTS.applications, {
+      method: "POST",
+      json: { standard_version_id: standardVersionId },
+    });
+  },
+  uploadDocument(applicationId, documentType, file) {
+    const body = new FormData();
+    body.append("document_type", documentType);
+    body.append("file", file);
+    return request(`${ENDPOINTS.applications}/${applicationId}/documents`, { method: "POST", body });
+  },
+  getProgress: (id) => request(`${ENDPOINTS.applications}/${id}/progress`),
+  getResult: (id) => request(`${ENDPOINTS.applications}/${id}/result`),
+};
