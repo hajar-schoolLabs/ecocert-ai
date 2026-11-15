@@ -21,7 +21,8 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440  # 24h
 
-    # ─── Ollama (Local LLM) ───
+    # ─── AI / Agents ───
+    AI_ENABLED: bool = False  # Set to true when CrewAI/Ollama is installed
     OLLAMA_HOST: str = "http://localhost:11434"
     OLLAMA_MODEL: str = "mistral:7b"
 
