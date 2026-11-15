@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
-from app.core.security import create_access_token, verify_password
+from app.core.security import BCRYPT_MAX_BYTES, create_access_token, verify_password
 from app.models.user import User
 from app.schemas.auth import RegisterRequest, RegisterResponse, TokenResponse, UserRead
 from app.services import auth_service
@@ -25,6 +25,12 @@ def login(
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db),
 ):
+    # bcrypt only reads 72 bytes, so a longer password is refused, as at registration.
+    if len(form_data.password.encode("utf-8")) > BCRYPT_MAX_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Password is too long (72 bytes maximum)",
+        )
     email = form_data.username.strip().lower()
     user = db.query(User).filter(User.email == email).first()
     if not user or not verify_password(form_data.password, user.password_hash):

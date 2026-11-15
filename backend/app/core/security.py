@@ -10,7 +10,13 @@ from app.core.config import settings
 
 
 # ─── Password Hashing ───
+# bcrypt only reads the first 72 bytes of a password. Longer ones are refused, never cut.
+BCRYPT_MAX_BYTES = 72
+
+
 def hash_password(password: str) -> str:
+    if len(password.encode("utf-8")) > BCRYPT_MAX_BYTES:
+        raise ValueError("Password is too long (72 bytes maximum)")
     return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 
 

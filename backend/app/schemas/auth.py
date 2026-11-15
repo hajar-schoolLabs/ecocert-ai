@@ -3,10 +3,9 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
+from app.core.security import BCRYPT_MAX_BYTES
 from app.models.enums import UserRole
 from app.schemas.factory import FactoryCreate, FactoryRead
-
-BCRYPT_MAX_BYTES = 72
 
 
 class RegisterRequest(BaseModel):
