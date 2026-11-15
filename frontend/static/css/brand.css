@@ -1,0 +1,4 @@
+/* Logo EcoCert dans l'en-tête : pastille crème pour que le logo (vert foncé) reste lisible sur le fond forêt.
+   Chargé après public.css : remplace seulement l'ancien style de .brand-mark (icône feuille). */
+.brand-mark { width: 3rem; height: 3rem; border-radius: 50%; background: var(--cream); padding: 0.1rem; }
+.brand-mark img { display: block; width: 100%; height: 100%; object-fit: contain; }

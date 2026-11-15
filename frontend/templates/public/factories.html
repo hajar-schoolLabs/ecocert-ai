@@ -1,34 +1,34 @@
 {% extends "public/base.html" %}
 {% from "public/_icons.html" import icon %}
 
-{% block title %}Usines certifiées – EcoCert{% endblock %}
+{% block title %}Certified factories – EcoCert{% endblock %}
 
 {% block content %}
 <section class="container page">
-  <h1 class="page-title">Usines certifiées</h1>
-  <p class="page-intro">Recherchez une usine par nom, secteur ou pays.</p>
+  <h1 class="page-title">Certified factories</h1>
+  <p class="page-intro">Search for a factory by name, sector or country.</p>
 
   <form class="search-form" id="search-form" action="/usines" method="get" role="search">
     <div class="field field-search">
-      <label for="q" class="sr-only">Nom de l'usine</label>
+      <label for="q" class="sr-only">Factory name</label>
       <span class="field-icon">{{ icon('search', 18) }}</span>
-      <input id="q" name="q" type="search" value="{{ q }}" placeholder="Nom de l'usine" autocomplete="off">
+      <input id="q" name="q" type="search" value="{{ q }}" placeholder="Factory name" autocomplete="off">
     </div>
     <div class="field">
-      <label for="sector" class="sr-only">Secteur</label>
+      <label for="sector" class="sr-only">Sector</label>
       <select id="sector" name="sector">
-        <option value="">Tous les secteurs</option>
+        <option value="">All sectors</option>
         {% for s in sectors %}<option value="{{ s }}" {% if s == sector %}selected{% endif %}>{{ s }}</option>{% endfor %}
       </select>
     </div>
     <div class="field">
-      <label for="country" class="sr-only">Pays</label>
+      <label for="country" class="sr-only">Country</label>
       <select id="country" name="country">
-        <option value="">Tous les pays</option>
+        <option value="">All countries</option>
         {% for c in countries %}<option value="{{ c }}" {% if c == country %}selected{% endif %}>{{ c }}</option>{% endfor %}
       </select>
     </div>
-    <button type="submit" class="btn btn-peach search-submit">Rechercher</button>
+    <button type="submit" class="btn btn-peach search-submit">Search</button>
   </form>
 
   <div id="results" aria-live="polite">

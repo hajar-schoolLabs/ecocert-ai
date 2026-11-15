@@ -58,7 +58,7 @@ Réponses en JSON. **Aucun document, rapport ni incohérence** ne doit apparaît
 
 | Route | Réponse |
 |---|---|
-| `GET /api/public/standards` | liste de `{ id, label_name, sector, description, thresholds, required_documents }` (standards au statut `publie`) |
+| `GET /api/public/standards` | liste de `{ id, label_name, sector, description, thresholds, required_documents }` (standards au statut `PUBLISHED` ; `required_documents` = liste de types `EMISSION`, `PERMIT`, `SENSORS`, `INSPECTION`) |
 | `GET /api/public/factories?q=&sector=&country=` | liste de `{ id, factory_name, sector, country, standard, global_score, awarded_at }` |
 | `GET /api/public/factories/{id}` | un seul objet comme ci-dessus (404 si absent) |
 
@@ -77,10 +77,14 @@ from factory_routes import router as factory_router
 app.include_router(factory_router)
 ```
 Les gabarits restent dans `templates/factory/` et `templates/admin/` ; le site public ne touche qu'à `templates/public/`.
-Le bouton « Espace connecté » du site public pointe vers `APP_URL` (variable dans `public_routes.py`).
+Le bouton « Sign in » du site public pointe vers `APP_URL` (par défaut `/usine/demandes`) (variable dans `public_routes.py`).
 
 ## Palette
 
 forest `#1F4530`, teal-dark `#2F655B`, teal `#508475`, leaf `#94B277`, brown-dark `#58392B`, brown `#815844`,
 caramel `#AA7E5B`, sand `#D9BF98`, peach `#EBC399`, cream `#F4EBD6`, ink `#1E2A22`
 (relevées sur la maquette, valeurs approximatives). Sur les fonds leaf, sand et peach : texte foncé.
+
+## Langue
+
+L'interface est en **anglais** (gabarits, messages, données de démonstration). Les commentaires du code et les fichiers `.md` restent en français.

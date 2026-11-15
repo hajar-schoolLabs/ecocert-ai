@@ -16,33 +16,34 @@ import public_data as data
 BASE_DIR = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
-MONTHS_FR = [
-    "janvier", "février", "mars", "avril", "mai", "juin",
-    "juillet", "août", "septembre", "octobre", "novembre", "décembre",
+MONTHS = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
 ]
 
+# Types de documents = enum DocumentType du backend.
 DOCUMENT_LABELS = {
-    "rapport_emission": "Rapport d'émissions",
-    "permis": "Permis",
-    "capteurs": "Données capteurs",
-    "inspection": "Rapport d'inspection",
+    "EMISSION": "Emissions report",
+    "PERMIT": "Operating permit",
+    "SENSORS": "Sensor data",
+    "INSPECTION": "Inspection report",
 }
 
 
-def date_fr(value: str) -> str:
-    """'2026-09-18' -> '18 septembre 2026'."""
+def date_en(value: str) -> str:
+    """'2026-09-18' -> '18 September 2026'."""
     try:
         year, month, day = str(value)[:10].split("-")
-        return f"{int(day)} {MONTHS_FR[int(month) - 1]} {year}"
+        return f"{int(day)} {MONTHS[int(month) - 1]} {year}"
     except (ValueError, IndexError):
         return str(value)
 
 
-templates.env.filters["date_fr"] = date_fr
+templates.env.filters["date_en"] = date_en
 templates.env.globals["DOCUMENT_LABELS"] = DOCUMENT_LABELS
 templates.env.globals["THRESHOLD_UNIT"] = "mg/Nm³"  # à confirmer avec l'enseignant
 templates.env.globals["USE_MOCK"] = data.USE_MOCK
-templates.env.globals["APP_URL"] = "http://localhost:8080"  # espaces connectés (usine / admin)
+templates.env.globals["APP_URL"] = "/usine/demandes"  # espace connecté (usine / admin) : à adapter quand la connexion existera
 
 router = APIRouter()
 

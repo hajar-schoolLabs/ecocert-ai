@@ -2,7 +2,12 @@
 
 Deux modes, choisis par la variable d'environnement USE_MOCK :
 - USE_MOCK=true  : données de démonstration FICTIVES (par défaut, tant que l'API n'est pas prête)
-- USE_MOCK=false : appelle l'API FastAPI du backend (API_URL)
+- USE_MOCK=false : appelle les routes PUBLIQUES du backend (API_URL), sans connexion :
+      GET /api/public/standards
+      GET /api/public/factories?q=&sector=&country=
+      GET /api/public/factories/{id}
+  (backend/app/api/routes/public.py ; elles ne renvoient que les normes publiées
+   et les usines dont la décision est GRANTED ou CONDITIONAL, non expirée)
 """
 
 import os
@@ -28,35 +33,35 @@ MOCK_STANDARDS = [
     {
         "id": 1,
         "label_name": "Gold Eco Label",
-        "sector": "Ciment",
-        "description": "Niveau le plus exigeant pour les cimenteries : émissions atmosphériques très faibles.",
+        "sector": "Cement",
+        "description": "Most demanding level for cement plants: very low air emissions.",
         "thresholds": {"NOx": 600, "SO2": 400, "PM": 50},
-        "required_documents": ["rapport_emission", "permis", "capteurs", "inspection"],
+        "required_documents": ["EMISSION", "PERMIT", "SENSORS", "INSPECTION"],
     },
     {
         "id": 2,
         "label_name": "Silver Eco Label",
-        "sector": "Acier",
-        "description": "Standard intermédiaire pour la sidérurgie, avec seuils adaptés au secteur.",
+        "sector": "Steel",
+        "description": "Intermediate standard for steelmaking, with thresholds adapted to the sector.",
         "thresholds": {"NOx": 800, "SO2": 500, "PM": 80},
-        "required_documents": ["rapport_emission", "permis", "capteurs", "inspection"],
+        "required_documents": ["EMISSION", "PERMIT", "SENSORS", "INSPECTION"],
     },
     {
         "id": 3,
         "label_name": "Green Energy Label",
-        "sector": "Énergie",
-        "description": "Standard pour les centrales et unités de production d'énergie.",
+        "sector": "Energy",
+        "description": "Standard for power plants and energy production units.",
         "thresholds": {"NOx": 450, "SO2": 300, "PM": 30},
-        "required_documents": ["rapport_emission", "permis", "capteurs", "inspection"],
+        "required_documents": ["EMISSION", "PERMIT", "SENSORS", "INSPECTION"],
     },
 ]
 
 MOCK_FACTORIES = [
-    {"id": 1, "factory_name": "Cimenterie Atlas Verte (démo)", "sector": "Ciment", "country": "Maroc", "standard": "Gold Eco Label", "global_score": 92, "awarded_at": "2026-09-18"},
-    {"id": 2, "factory_name": "Aciérie Océan Propre (démo)", "sector": "Acier", "country": "Maroc", "standard": "Silver Eco Label", "global_score": 81, "awarded_at": "2026-09-02"},
-    {"id": 3, "factory_name": "Centrale Solaire Horizon (démo)", "sector": "Énergie", "country": "Espagne", "standard": "Green Energy Label", "global_score": 95, "awarded_at": "2026-10-05"},
-    {"id": 4, "factory_name": "Cimenterie du Sud (démo)", "sector": "Ciment", "country": "Tunisie", "standard": "Gold Eco Label", "global_score": 88, "awarded_at": "2026-08-21"},
-    {"id": 5, "factory_name": "Forges Nord-Est (démo)", "sector": "Acier", "country": "France", "standard": "Silver Eco Label", "global_score": 77, "awarded_at": "2026-07-14"},
+    {"id": 1, "factory_name": "Atlas Green Cement Plant (demo)", "sector": "Cement", "country": "Morocco", "standard": "Gold Eco Label", "global_score": 92, "awarded_at": "2026-09-18"},
+    {"id": 2, "factory_name": "Clean Ocean Steelworks (demo)", "sector": "Steel", "country": "Morocco", "standard": "Silver Eco Label", "global_score": 81, "awarded_at": "2026-09-02"},
+    {"id": 3, "factory_name": "Horizon Solar Plant (demo)", "sector": "Energy", "country": "Spain", "standard": "Green Energy Label", "global_score": 95, "awarded_at": "2026-10-05"},
+    {"id": 4, "factory_name": "Southern Cement Plant (demo)", "sector": "Cement", "country": "Tunisia", "standard": "Gold Eco Label", "global_score": 88, "awarded_at": "2026-08-21"},
+    {"id": 5, "factory_name": "North-East Forges (demo)", "sector": "Steel", "country": "France", "standard": "Silver Eco Label", "global_score": 77, "awarded_at": "2026-07-14"},
 ]
 
 
@@ -73,14 +78,35 @@ async def _get(path: str, params: dict | None = None):
     if response.status_code == 404:
         raise NotFound(path)
     if response.status_code >= 400:
-        raise ApiError(f"Erreur API {response.status_code}")
+        raise ApiError(f"API error {response.status_code}")
     return response.json()
+
+
+def _sector(value) -> str:
+    """Le secteur est un texte libre en base (« cement ») : on l'affiche avec une majuscule."""
+    return str(value or "").strip().capitalize()
+
+
+def _standard(row: dict) -> dict:
+    """Format de l'API -> format des gabarits (tolère des clés absentes)."""
+    docs = row.get("required_documents") or []
+    return {
+        **row,
+        "label_name": row.get("label_name") or row.get("name") or "",
+        "sector": _sector(row.get("sector")),
+        "thresholds": row.get("thresholds") or {},
+        "required_documents": [d["document_type"] if isinstance(d, dict) else d for d in docs],
+    }
+
+
+def _factory(row: dict) -> dict:
+    return {**row, "sector": _sector(row.get("sector"))}
 
 
 async def list_standards() -> list[dict]:
     if USE_MOCK:
         return MOCK_STANDARDS
-    return await _get("/api/public/standards")
+    return [_standard(r) for r in await _get("/api/public/standards")]
 
 
 async def list_factories(q: str = "", sector: str = "", country: str = "") -> list[dict]:
@@ -93,7 +119,8 @@ async def list_factories(q: str = "", sector: str = "", country: str = "") -> li
             and (not sector or f["sector"] == sector)
             and (not country or f["country"] == country)
         ]
-    return await _get("/api/public/factories", {"q": q.strip(), "sector": sector, "country": country})
+    rows = await _get("/api/public/factories", {"q": q.strip(), "sector": sector, "country": country})
+    return [_factory(r) for r in rows]
 
 
 async def get_factory(factory_id: int) -> dict:
@@ -102,4 +129,4 @@ async def get_factory(factory_id: int) -> dict:
             if f["id"] == factory_id:
                 return f
         raise NotFound(str(factory_id))
-    return await _get(f"/api/public/factories/{factory_id}")
+    return _factory(await _get(f"/api/public/factories/{factory_id}"))

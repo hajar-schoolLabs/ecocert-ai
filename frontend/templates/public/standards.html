@@ -5,18 +5,18 @@
 
 {% block content %}
 <section class="container page">
-  <h1 class="page-title">Standards de certification</h1>
-  <p class="page-intro">Chaque standard fixe des seuils maximaux par polluant et la liste des documents à fournir.</p>
+  <h1 class="page-title">Certification standards</h1>
+  <p class="page-intro">Each standard sets maximum thresholds per pollutant and the list of documents to provide.</p>
 
   {% if error %}
   <div class="state state-error" role="alert">
     {{ icon('alert', 28) }}
-    <p>Impossible de joindre l'API. Vérifiez que le backend tourne sur le port 8000.</p>
+    <p>Unable to reach the API. Check that the backend is running on port 8000.</p>
   </div>
   {% elif not standards %}
   <div class="state" role="status">
     {{ icon('search-x', 28) }}
-    <p>Aucun standard publié pour le moment.</p>
+    <p>No standard has been published yet.</p>
   </div>
   {% else %}
   <div class="grid-2">
@@ -26,14 +26,14 @@
       <h2 class="card-title">{{ s.label_name }}</h2>
       {% if s.description %}<p class="muted-ink">{{ s.description }}</p>{% endif %}
 
-      <h3 class="small-title">Seuils maximaux ({{ THRESHOLD_UNIT }})</h3>
+      <h3 class="small-title">Maximum thresholds ({{ THRESHOLD_UNIT }})</h3>
       <ul class="chips">
         {% for pollutant, limit in s.thresholds.items() %}
         <li class="chip">{{ pollutant }} ≤ {{ limit }}</li>
         {% endfor %}
       </ul>
 
-      <h3 class="small-title">Documents exigés</h3>
+      <h3 class="small-title">Required documents</h3>
       <ul class="doc-list">
         {% for d in s.required_documents %}
         <li>{{ icon('file-check', 16) }} {{ DOCUMENT_LABELS.get(d, d) }}</li>
