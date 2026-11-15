@@ -1,0 +1,21 @@
+{# Decorative plant illustration (SVG). #}
+{% macro leaf(x, y, rotate, scale, fill, vein) -%}
+<g transform="translate({{ x }} {{ y }}) rotate({{ rotate }}) scale({{ scale }})">
+  <path d="M0 -70 C 38 -46 40 24 0 78 C -40 24 -38 -46 0 -70 Z" fill="{{ fill }}"/>
+  <path d="M0 -62 L0 74" stroke="{{ vein }}" stroke-width="2" fill="none"/>
+  <path d="M0 -30 L18 -48 M0 -6 L24 -28 M0 20 L22 0 M0 -30 L-18 -48 M0 -6 L-24 -28 M0 20 L-22 0" stroke="{{ vein }}" stroke-width="1.5" fill="none" opacity="0.7"/>
+</g>
+{%- endmacro %}
+
+{% macro leaves(css_class="") -%}
+<svg viewBox="0 0 400 420" preserveAspectRatio="xMidYMid slice" class="{{ css_class }}" aria-hidden="true" focusable="false">
+  <rect width="400" height="420" fill="#58392b"/>
+  <polygon points="0,420 0,250 170,420" fill="#815844" opacity="0.55"/>
+  {{ leaf(300, 80, 20, 1.5, '#2f655b', '#94b277') }}
+  {{ leaf(120, 90, -35, 1.1, '#508475', '#d9bf98') }}
+  {{ leaf(340, 250, -25, 1.7, '#1f4530', '#94b277') }}
+  {{ leaf(210, 250, 40, 1.9, '#aa7e5b', '#f4ebd6') }}
+  {{ leaf(70, 290, -10, 1.2, '#d9bf98', '#815844') }}
+  {{ leaf(230, 60, 5, 0.9, '#94b277', '#1f4530') }}
+</svg>
+{%- endmacro %}

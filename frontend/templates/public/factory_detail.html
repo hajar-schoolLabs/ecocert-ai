@@ -1,0 +1,42 @@
+{% extends "public/base.html" %}
+{% from "public/_icons.html" import icon %}
+
+{% block title %}{{ factory.factory_name if factory else 'Certification' }} – EcoCert{% endblock %}
+
+{% block content %}
+<section class="container page page-narrow">
+  <a href="/usines" class="back-link">{{ icon('arrow-left', 16) }} Back to the directory</a>
+
+  {% if error %}
+  <div class="state state-error" role="alert">
+    {{ icon('alert', 28) }}
+    <p>Unable to reach the API. Check that the backend is running on port 8000.</p>
+  </div>
+  {% else %}
+  {% set score = factory.global_score|round|int %}
+  {% set circ = 326.73 %}
+  <article class="detail panel">
+    <div class="detail-main">
+      <span class="tag tag-peach">{{ icon('badge-check', 14) }} {{ factory.standard }}</span>
+      <h1>{{ factory.factory_name }}</h1>
+      <dl class="detail-list">
+        <div><dt class="sr-only">Sector</dt>{{ icon('factory', 18) }}<dd>{{ factory.sector }}</dd></div>
+        <div><dt class="sr-only">Country</dt>{{ icon('globe', 18) }}<dd>{{ factory.country }}</dd></div>
+        <div><dt class="sr-only">Certification date</dt>{{ icon('calendar', 18) }}<dd>Certified on {{ factory.awarded_at|date_en }}</dd></div>
+      </dl>
+      <p class="fineprint">Only public information is shown. Documents and the detailed report remain confidential.</p>
+    </div>
+    <div class="detail-score">
+      <svg class="ring" viewBox="0 0 120 120" role="img" aria-label="Overall score: {{ score }} out of 100">
+        <circle class="ring-bg" cx="60" cy="60" r="52"/>
+        <circle class="ring-fg" cx="60" cy="60" r="52" transform="rotate(-90 60 60)"
+                stroke-dasharray="{{ circ }}" stroke-dashoffset="{{ (circ * (1 - score / 100))|round(2) }}"/>
+        <text class="ring-num" x="60" y="66" text-anchor="middle">{{ score }}</text>
+        <text class="ring-sub" x="60" y="84" text-anchor="middle">out of 100</text>
+      </svg>
+      <p>Overall score</p>
+    </div>
+  </article>
+  {% endif %}
+</section>
+{% endblock %}

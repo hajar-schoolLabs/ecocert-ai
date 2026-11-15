@@ -1,28 +1,32 @@
-"""EcoCert AI frontend: serves the HTML pages of the Factory Space.
+"""EcoCert AI frontend serving public and authenticated factory pages.
 
-These routes contain no business logic. Each one only returns a Jinja2 template.
-The browser then loads the data from the backend API through static/js/api.js.
+Public routes are provided by the public-site router. Factory routes render the
+authenticated application shell; browser scripts load business data from the API.
 """
+
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
-# Docs are disabled because this service exposes pages, not an API.
-app = FastAPI(
-    title="EcoCert AI - Frontend",
-    docs_url=None,
-    redoc_url=None,
-    openapi_url=None,
-)
+from public_routes import render as render_public
+from public_routes import router as public_router
 
-app.mount("/static", StaticFiles(directory="static"), name="static")
-templates = Jinja2Templates(directory="templates")
+BASE_DIR = Path(__file__).resolve().parent
+
+app = FastAPI(title="EcoCert AI - Frontend", docs_url=None, redoc_url=None, openapi_url=None)
+app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
+app.include_router(public_router)
+
+templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
 
-def render(request: Request, template: str, page_title: str, **context) -> HTMLResponse:
-    """Render a template with the values shared by every page."""
+def render_factory(
+    request: Request, template: str, page_title: str, **context
+) -> HTMLResponse:
     return templates.TemplateResponse(
         request,
         template,
@@ -30,45 +34,63 @@ def render(request: Request, template: str, page_title: str, **context) -> HTMLR
     )
 
 
-@app.get("/")
-async def home() -> RedirectResponse:
-    return RedirectResponse(url="/login")
+@app.exception_handler(StarletteHTTPException)
+async def http_error(request: Request, exc: StarletteHTTPException) -> HTMLResponse:
+    if exc.status_code == 404:
+        return render_public(request, "public/404.html", status_code=404, active="")
+    return HTMLResponse(str(exc.detail), status_code=exc.status_code)
 
 
 @app.get("/login", response_class=HTMLResponse)
 async def login(request: Request):
-    return render(request, "login.html", "Sign in")
+    return render_factory(request, "login.html", "Sign in")
 
 
 @app.get("/register", response_class=HTMLResponse)
 async def register(request: Request):
-    return render(request, "register.html", "Create an account", card_class="auth-card-wide")
+    return render_factory(
+        request,
+        "register.html",
+        "Create an account",
+        card_class="auth-card-wide",
+    )
 
 
 @app.get("/factory/dashboard", response_class=HTMLResponse)
 async def dashboard(request: Request):
-    return render(request, "factory/dashboard.html", "Dashboard", active_page="dashboard")
+    return render_factory(
+        request, "factory/dashboard.html", "Dashboard", active_page="dashboard"
+    )
 
 
 @app.get("/factory/profile", response_class=HTMLResponse)
 async def profile(request: Request):
-    return render(request, "factory/profile.html", "Factory profile", active_page="profile")
+    return render_factory(
+        request, "factory/profile.html", "Factory profile", active_page="profile"
+    )
 
 
 @app.get("/factory/requests", response_class=HTMLResponse)
 async def requests_list(request: Request):
-    return render(request, "factory/requests.html", "My requests", active_page="requests")
+    return render_factory(
+        request, "factory/requests.html", "My requests", active_page="requests"
+    )
 
 
 # Declared before /factory/requests/{request_id} so "new" is never read as an id.
 @app.get("/factory/requests/new", response_class=HTMLResponse)
 async def request_new(request: Request):
-    return render(request, "factory/request_new.html", "New request", active_page="new_request")
+    return render_factory(
+        request,
+        "factory/request_new.html",
+        "New request",
+        active_page="new_request",
+    )
 
 
 @app.get("/factory/requests/{request_id}", response_class=HTMLResponse)
 async def request_detail(request: Request, request_id: int):
-    return render(
+    return render_factory(
         request,
         "factory/request_detail.html",
         "Request details",

@@ -1,0 +1,35 @@
+{# Search results: included in the page and fetched by public.js for instant search. #}
+{% from "public/_icons.html" import icon %}
+
+{% if error %}
+<div class="state state-error" role="alert">
+  {{ icon('alert', 28) }}
+  <p>Unable to reach the API. Check that the backend is running on port 8000.</p>
+</div>
+{% elif not factories %}
+<div class="state" role="status">
+  {{ icon('search-x', 28) }}
+  <p>No results for this search.</p>
+</div>
+{% else %}
+<p class="result-count">{{ factories|length }} {{ 'factories' if factories|length > 1 else 'factory' }} found</p>
+<div class="cards">
+  {% for f in factories %}
+  <a href="/usines/{{ f.id }}" class="card card-sand factory-card">
+    <div class="factory-top">
+      <span class="tag">{{ icon('badge-check', 14) }} {{ f.standard }}</span>
+      <span class="score">{{ f.global_score|round|int }}<small>/100</small></span>
+    </div>
+    <h3>{{ f.factory_name }}</h3>
+    <ul class="meta">
+      <li>{{ icon('factory', 16) }} {{ f.sector }}</li>
+      <li>{{ icon('globe', 16) }} {{ f.country }}</li>
+    </ul>
+    <p class="factory-foot">
+      <span>Certified on {{ f.awarded_at|date_en }}</span>
+      {{ icon('arrow-right', 18) }}
+    </p>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
