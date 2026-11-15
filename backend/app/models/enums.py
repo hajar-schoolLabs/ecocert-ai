@@ -14,11 +14,17 @@ class StandardStatus(str, Enum):
 
 
 class ApplicationStatus(str, Enum):
+    DRAFT = "DRAFT"
     PENDING = "PENDING"
     PROCESSING = "PROCESSING"
     ANALYSIS_COMPLETED = "ANALYSIS_COMPLETED"
     ERROR = "ERROR"
-
+    NEEDS_REVISION = "NEEDS_REVISION"
+    CANCELLED = "CANCELLED"
+    WITHDRAWN = "WITHDRAWN"
+    REJECTED = "REJECTED"
+    CERTIFIED = "CERTIFIED"
+    CONDITIONALLY_CERTIFIED = "CONDITIONALLY_CERTIFIED"
 
 class AnalysisStatus(str, Enum):
     PENDING = "PENDING"
@@ -63,4 +69,5 @@ class Recommendation(str, Enum):
 class DecisionStatus(str, Enum):
     GRANTED = "GRANTED"
     CONDITIONAL = "CONDITIONAL"
-    REFUSED = "REFUSED"
+    REJECTED = "REJECTED"
+    CORRECTIONS_REQUESTED = "CORRECTIONS_REQUESTED"
