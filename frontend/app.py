@@ -88,6 +88,18 @@ async def request_new(request: Request):
     )
 
 
+@app.get("/factory/requests/{request_id}/edit", response_class=HTMLResponse)
+async def request_edit(request: Request, request_id: int):
+    """Same page as "New request", used to change the standard of an existing request."""
+    return render_factory(
+        request,
+        "factory/request_new.html",
+        "Edit request",
+        active_page="requests",
+        edit_request_id=request_id,
+    )
+
+
 @app.get("/factory/requests/{request_id}", response_class=HTMLResponse)
 async def request_detail(request: Request, request_id: int):
     return render_factory(

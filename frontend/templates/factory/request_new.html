@@ -1,13 +1,22 @@
 {% extends "base.html" %}
 
 {% block content %}
+{% if edit_request_id %}
+<p class="text-secondary">Choose another published standard for request #{{ edit_request_id }}. You can change it until the administrator launches the analysis, and every change is kept in the request history. Documents are replaced on the request page.</p>
+{% else %}
 <p class="text-secondary">Choose the published standard you want to apply for. You will add your documents on the next page.</p>
+{% endif %}
 
-<form id="new-request-form" novalidate>
+<form id="new-request-form" data-edit-request-id="{{ edit_request_id or '' }}" novalidate>
     <div id="standards-list"></div>
     <div class="d-flex justify-content-end gap-2 mt-4" id="form-actions" hidden>
-        <a class="btn btn-outline-primary" href="/factory/requests">Cancel</a>
-        <button class="btn btn-primary" type="submit" id="create-button">Create request</button>
+        <a class="btn btn-outline-primary"
+           href="{{ '/factory/requests/%s' % edit_request_id if edit_request_id else '/factory/requests' }}">
+            {{ 'Back without saving' if edit_request_id else 'Cancel' }}
+        </a>
+        <button class="btn btn-primary" type="submit" id="create-button">
+            {{ 'Save changes' if edit_request_id else 'Create request' }}
+        </button>
     </div>
 </form>
 {% endblock %}
