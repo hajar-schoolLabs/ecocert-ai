@@ -5,7 +5,11 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
-from app.api.routes import auth, standards, demandes, agents
+from app.core.database import Base, engine
+from app.api.routes import auth, demandes, standards
+
+# Create tables (dev only - use Alembic in production)
+Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -24,16 +28,25 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Routes
+# ─── Always-on routes ───
 app.include_router(auth.router, prefix="/api/auth", tags=["Auth"])
 app.include_router(standards.router, prefix="/api/standards", tags=["Standards"])
 app.include_router(demandes.router, prefix="/api/demandes", tags=["Demandes"])
-app.include_router(agents.router, prefix="/api/agents", tags=["Agents IA"])
+
+# ─── AI routes (only if AI_ENABLED=true) ───
+if settings.AI_ENABLED:
+    from app.api.routes import agents
+    app.include_router(agents.router, prefix="/api/agents", tags=["Agents IA"])
 
 
 @app.get("/", tags=["Health"])
 def health():
-    return {"status": "ok", "app": settings.APP_NAME, "model": settings.OLLAMA_MODEL}
+    return {
+        "status": "ok",
+        "app": settings.APP_NAME,
+        "model": settings.OLLAMA_MODEL,
+        "ai_enabled": settings.AI_ENABLED,
+    }
 
 
 @app.get("/api/stats", tags=["Health"])

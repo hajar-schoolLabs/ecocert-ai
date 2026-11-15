@@ -1,0 +1,32 @@
+You are an expert in industrial environmental regulations and EHS standards.
+
+Analyze the following document content (extracted from a certification standard PDF) and extract the structured emission criteria.
+
+Return ONLY a valid JSON object with this exact structure:
+{
+  "standard_name": "string - the official name of the standard",
+  "sector": "string - industrial sector (cement, steel, energy, etc.)",
+  "pollutants": {
+    "NOx": <number or null>,
+    "SO2": <number or null>,
+    "PM": <number or null>
+  },
+  "permit_required": <boolean>,
+  "inspection_required": <boolean>,
+  "additional_pollutants": {
+    "HCl": <number or null>,
+    "HF": <number or null>,
+    "TOC": <number or null>
+  },
+  "additional_requirements": ["string", "string"]
+}
+
+RULES:
+- All pollutant values are in mg/Nm3 (milligrams per normal cubic meter)
+- If a pollutant is not mentioned, set its value to null
+- pollutant keys MUST be exactly: NOx, SO2, PM
+- additional_pollutants keys: HCl, HF, TOC (use null if not present)
+- Return ONLY the JSON, no explanation, no markdown formatting
+
+DOCUMENT CONTENT TO ANALYZE:
+{document_text}
