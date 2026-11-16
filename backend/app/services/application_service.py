@@ -86,7 +86,7 @@ def create_draft(
                 from_status=None,
                 to_status=ApplicationStatus.DRAFT,
                 changed_by=user_id,
-                reason="Création du brouillon",
+                reason="Draft created",
             )
         )
         db.commit()
