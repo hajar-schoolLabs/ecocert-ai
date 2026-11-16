@@ -21,4 +21,9 @@ COPY . .
 # Expose FastAPI port
 EXPOSE 8000
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Old start command, kept for reference: it did not run the migrations.
+# CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+# Apply the Alembic migrations first, then start the API. If a migration fails,
+# the API does not start, so the error is visible in "docker compose logs backend".
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
