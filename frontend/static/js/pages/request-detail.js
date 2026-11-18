@@ -1,7 +1,8 @@
 /*
- * Request details: documents, analysis progress and results.
+ * Request details: lifecycle bar, actions, documents, analysis progress and results.
  * The factory never starts an analysis: the administrator does. This page shows
- * the file status, polls the progress while it runs, then shows the results.
+ * the file status, lets the factory submit, edit, cancel or withdraw when the
+ * lifecycle allows it (README 12), polls the progress while it runs, then shows the results.
  */
 
 const POLL_INTERVAL_MS = 3000;
@@ -31,8 +32,15 @@ const documentsList = document.getElementById("documents-list");
 const progressSteps = document.getElementById("progress-steps");
 const progressWarning = document.getElementById("progress-warning");
 const resultsSection = document.getElementById("results-section");
+const requestActions = document.getElementById("request-actions");
+
+// Statuses where an analysis report exists and is worth showing.
+const STATUSES_WITH_RESULTS = [
+  "ANALYSIS_COMPLETED", "NEEDS_REVISION", "CERTIFIED", "CONDITIONALLY_CERTIFIED", "REJECTED", "WITHDRAWN",
+];
 
 let application = null;
+let latestProgress = null;
 let pollTimer = null;
 let criteriaChart = null;
 
@@ -44,49 +52,262 @@ function missingDocuments() {
     .filter((row) => row.is_required && !uploadedTypes.includes(row.document_type));
 }
 
+function missingNames() {
+  return missingDocuments().map((row) => UI.DOCUMENT_TYPES[row.document_type] ?? row.document_type).join(", ");
+}
+
 function statusMessage() {
-  const missing = missingDocuments();
+  const complete = missingDocuments().length === 0;
   switch (application.status) {
+    case "DRAFT":
+      return complete
+        ? { tone: "success", text: "Your file is complete. Submit it when you are ready, so the administrator can validate it." }
+        : { tone: "warning", text: `This request is a draft. Add the missing documents, then submit it. Missing: ${missingNames()}.` };
     case "PENDING":
-      if (missing.length > 0) {
-        const names = missing.map((row) => UI.DOCUMENT_TYPES[row.document_type]).join(", ");
-        return { tone: "warning", text: `Your file is incomplete. Missing documents: ${names}.` };
-      }
       return {
-        tone: "success",
-        text: "Your file is complete. It is waiting for the administrator to launch the analysis.",
+        tone: "neutral",
+        text: "Your request is submitted and waiting for validation. The administrator will launch the analysis.",
       };
     case "PROCESSING":
-      return { tone: "warning", text: "The analysis is in progress. This page updates automatically." };
+      return { tone: "info", text: "The analysis is in progress. This page updates automatically." };
     case "ERROR":
       return {
         tone: "danger",
         text: "A problem occurred during the analysis. The administrator can restart it, so you have nothing to do.",
       };
+    case "ANALYSIS_COMPLETED":
+      return { tone: "info", text: "The analysis is complete. The administrator is reviewing it before deciding." };
+    case "NEEDS_REVISION":
+      return complete
+        ? { tone: "warning", text: "The administrator asked for corrections (see the comments below). Replace the documents concerned, then submit your request again." }
+        : { tone: "warning", text: `The administrator asked for corrections (see the comments below). Missing: ${missingNames()}.` };
+    case "CERTIFIED":
+      return { tone: "success", text: "Approved: your factory is certified for this standard." };
+    case "CONDITIONALLY_CERTIFIED":
+      return { tone: "warning", text: "Certified with conditions: see the conditions in the administrator decision below." };
+    case "REJECTED":
+      return { tone: "danger", text: "Your request was rejected. You can create a new request for this standard." };
+    case "CANCELLED":
+      return { tone: "muted", text: "You cancelled this request. It stays in your history, and you can create a new one at any time." };
+    case "WITHDRAWN":
+      return { tone: "muted", text: "You withdrew this request. You can create a new one at any time." };
     default:
-      return { tone: "success", text: "The analysis is complete. Your results are below." };
+      return { tone: "neutral", text: "" };
   }
+}
+
+/** Short text for step 4 of the bar: which agent is running, from the last progress. */
+function analysisDetail() {
+  if (!latestProgress) return "";
+  const statusByCode = Object.fromEntries(
+    latestProgress.agents.map((agent) => [agent.agent_code, agent.status]),
+  );
+  const completed = AGENT_STEPS.filter((step) => statusByCode[step.code] === "COMPLETED").length;
+  const running = AGENT_STEPS.find((step) => statusByCode[step.code] === "PROCESSING");
+  return running
+    ? `${running.label} (${completed + 1} of ${AGENT_STEPS.length})`
+    : `${completed} of ${AGENT_STEPS.length} agents done`;
+}
+
+function renderLifecycle() {
+  const complete = missingDocuments().length === 0;
+  document.getElementById("lifecycle").innerHTML =
+    UI.lifecycleBar(UI.lifecycleSteps(application.status, complete, analysisDetail()));
 }
 
 function renderHeader() {
   const { standard, version_number: versionNumber } = application.standard_version;
   document.getElementById("request-title").textContent = `Request #${application.id}`;
-  document.getElementById("request-subtitle").textContent =
-    `${standard.name}, version ${versionNumber} · Submitted ${UI.formatDate(application.submitted_at)}`;
+  document.getElementById("request-subtitle").innerHTML =
+    `${UI.escape(standard.name)}, version ${UI.escape(versionNumber)}
+     · Created ${UI.formatDate(application.created_at)}
+     · Submitted ${UI.submittedText(application.submitted_at)}`;
   document.getElementById("request-status").innerHTML =
     UI.badge(UI.APPLICATION_STATUS, application.status);
 
+  renderLifecycle();
+
   const { tone, text } = statusMessage();
-  document.getElementById("request-message").innerHTML =
-    `<div class="alert status-${tone} border-0" role="status">${UI.escape(text)}</div>`;
+  document.getElementById("request-message").innerHTML = text
+    ? `<div class="alert status-${tone} border-0" role="status">${UI.escape(text)}</div>`
+    : "";
+
+  renderActions();
 }
+
+/* ---------- Actions: Submit, Edit, Cancel, Withdraw ---------- */
+
+// Texts of the confirmation dialog, per action.
+const CONFIRMATIONS = {
+  // A draft is not kept when cancelled: it is deleted (README 12, rule 1).
+  cancelDraft: {
+    title: "Cancel this draft?",
+    text: "A draft is not kept: it will be deleted with its documents. This cannot be undone.",
+    button: "Delete draft",
+    askReason: false,
+    run: () => API.deleteDraft(requestId),
+    after: () => { window.location.href = "/factory/requests"; },
+  },
+  cancel: {
+    title: "Cancel this request?",
+    text: "The request will be closed with the status Cancelled, before any analysis. It stays in your history with the reason you give.",
+    button: "Cancel request",
+    askReason: true,
+    run: (reason) => API.cancelApplication(requestId, reason),
+    after: () => loadRequest(),
+  },
+  withdraw: {
+    title: "Withdraw this request?",
+    text: "The request will be closed and no decision will be taken. Its results stay in your history.",
+    button: "Withdraw request",
+    askReason: true,
+    run: (reason) => API.withdrawApplication(requestId, reason),
+    after: () => loadRequest(),
+  },
+};
+
+// Actions refused with 409 because the administrator launched the analysis meanwhile.
+const LOCKABLE_ACTIONS = ["cancelDraft", "cancel"];
+
+const confirmModalElement = document.getElementById("confirm-modal");
+const confirmModal = new bootstrap.Modal(confirmModalElement);
+const confirmForm = document.getElementById("confirm-form");
+const confirmButton = document.getElementById("confirm-button");
+const confirmReason = document.getElementById("confirm-reason");
+const confirmError = document.getElementById("confirm-error");
+let pendingAction = null;
+
+/** A note under the message: what the factory can still change, or why it cannot. */
+function renderNote(allowed) {
+  const note = document.getElementById("request-note");
+  let icon = "";
+  let text = "";
+  if (allowed.edit && application.status === "PENDING") {
+    icon = "bi-clock-history";
+    text = "Until the administrator launches the analysis, you can still edit or cancel this request. Every change is kept in the request history.";
+  } else if (application.has_analysis && !UI.CLOSED_STATUSES.includes(application.status)) {
+    icon = "bi-lock";
+    text = "The analysis has started, so this request can no longer be edited or cancelled.";
+  }
+  note.innerHTML = text
+    ? `<p class="request-note mb-0"><i class="bi ${icon}" aria-hidden="true"></i><span>${UI.escape(text)}</span></p>`
+    : "";
+}
+
+function renderActions() {
+  const allowed = UI.allowedActions(application.status, application.has_analysis);
+  const complete = missingDocuments().length === 0;
+  const main = [];
+  const secondary = [];
+
+  if (allowed.submit) {
+    const label = application.status === "NEEDS_REVISION" ? "Submit again" : "Submit request";
+    main.push(`
+      <button class="btn btn-primary" type="button" data-action="submit" ${complete ? "" : "disabled"}
+              ${complete ? "" : 'aria-describedby="submit-hint"'}>
+        <i class="bi bi-send me-1" aria-hidden="true"></i>${label}
+      </button>`);
+  }
+  if (allowed.edit) {
+    main.push(`
+      <a class="btn btn-outline-primary" href="/factory/requests/${requestId}/edit">
+        <i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit request
+      </a>`);
+  }
+  if (allowed.cancel) {
+    const action = allowed.cancelDeletes ? "cancelDraft" : "cancel";
+    secondary.push(`
+      <button class="btn btn-outline-danger" type="button" data-action="${action}">
+        <i class="bi bi-x-circle me-1" aria-hidden="true"></i>${allowed.cancelDeletes ? "Cancel draft" : "Cancel request"}
+      </button>`);
+  }
+  if (allowed.withdraw) {
+    secondary.push(`
+      <button class="btn btn-outline-danger" type="button" data-action="withdraw">
+        <i class="bi bi-box-arrow-left me-1" aria-hidden="true"></i>Withdraw request
+      </button>`);
+  }
+
+  const hint = allowed.submit && !complete
+    ? '<div class="small text-secondary w-100" id="submit-hint">Add every required document to submit.</div>'
+    : "";
+  // Destructive actions sit apart, on the right on wide screens.
+  const spacer = main.length && secondary.length ? '<span class="actions-spacer"></span>' : "";
+  requestActions.innerHTML = main.join("") + spacer + secondary.join("") + hint;
+  requestActions.hidden = main.length + secondary.length === 0;
+
+  renderNote(allowed);
+}
+
+/** After a 409 on edit or cancel: say why, and show the request as it is now. */
+async function showLocked() {
+  await loadRequest();
+  UI.showAlert(UI.LOCKED_MESSAGE, "warning");
+}
+
+async function submitRequest(button) {
+  UI.setBusy(button, true);
+  try {
+    await API.submitApplication(requestId);
+    await loadRequest();
+    UI.showAlert("Your request has been submitted. It is now waiting for validation.", "success");
+  } catch (error) {
+    UI.showAlert(error.message);
+    UI.setBusy(button, false);
+  }
+}
+
+function openConfirmation(action) {
+  pendingAction = action;
+  const confirmation = CONFIRMATIONS[action];
+  document.getElementById("confirm-title").textContent = confirmation.title;
+  document.getElementById("confirm-text").textContent = confirmation.text;
+  document.getElementById("confirm-reason-group").hidden = !confirmation.askReason;
+  confirmButton.textContent = confirmation.button;
+  confirmReason.value = "";
+  confirmError.textContent = "";
+  confirmModal.show();
+}
+
+requestActions.addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-action]");
+  if (!button) return;
+  if (button.dataset.action === "submit") {
+    submitRequest(button);
+  } else {
+    openConfirmation(button.dataset.action);
+  }
+});
+
+confirmForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const action = pendingAction;
+  const confirmation = CONFIRMATIONS[action];
+  confirmError.textContent = "";
+  UI.setBusy(confirmButton, true);
+  try {
+    await confirmation.run(confirmReason.value.trim() || null);
+    confirmModal.hide();
+    confirmation.after();
+  } catch (error) {
+    if (error.status === 409 && LOCKABLE_ACTIONS.includes(action)) {
+      confirmModal.hide();
+      showLocked();
+    } else {
+      confirmError.textContent = error.message;
+    }
+  } finally {
+    UI.setBusy(confirmButton, false);
+  }
+});
 
 /* ---------- Documents ---------- */
 
 function documentRow(required) {
   const type = required.document_type;
   const uploaded = application.documents.find((row) => row.document_type === type);
-  const canUpload = application.status === "PENDING";
+  // Uploads are allowed in DRAFT, PENDING and NEEDS_REVISION (README 12, rule 2).
+  const canUpload = UI.allowedActions(application.status, application.has_analysis).upload;
 
   const fileInfo = uploaded
     ? `<div>${UI.escape(uploaded.original_filename)}</div>
@@ -144,7 +365,10 @@ async function handleFileChosen(input) {
   label.querySelector("span").textContent = "Uploading...";
   try {
     await API.uploadDocument(requestId, type, file);
+    const hasAnalysis = application.has_analysis;
     application = await API.getApplication(requestId);
+    application.status = UI.normalizeStatus(application.status);
+    application.has_analysis ??= hasAnalysis;
     renderHeader();
     renderDocuments();
   } catch (error) {
@@ -178,7 +402,12 @@ function renderProgress(progress) {
   const steps = AGENT_STEPS.map(
     (step, index) => stepHtml(index + 2, step.label, statusByCode[step.code] ?? "PENDING"),
   );
+  // Before the first analysis, say when the agents will start.
+  const waiting = ["DRAFT", "PENDING"].includes(application.status) && !application.has_analysis
+    ? '<p class="small text-secondary">The agents start when the administrator launches the analysis.</p>'
+    : "";
   progressSteps.innerHTML = `
+    ${waiting}
     <ol class="agent-steps">
       ${stepHtml(1, STANDARD_STEP_LABEL, "COMPLETED")}
       ${steps.join("")}
@@ -199,7 +428,9 @@ async function pollProgress() {
   try {
     const progress = await API.getProgress(requestId);
     progressWarning.innerHTML = "";
+    latestProgress = progress;
     renderProgress(progress);
+    renderLifecycle();
     if (progress.application_status === "PROCESSING") {
       scheduleNextPoll();
     } else {
@@ -375,6 +606,11 @@ async function loadResults() {
   try {
     renderResults(await API.getResult(requestId));
   } catch (error) {
+    // 404: no report exists (for example, withdrawn after a failed analysis). Nothing to show.
+    if (error.status === 404) {
+      resultsSection.hidden = true;
+      return;
+    }
     UI.showError(resultsSection, error.message, loadResults);
   }
 }
@@ -390,7 +626,10 @@ async function loadRequest() {
     const progress = await API.getProgress(requestId);
 
     // The analysis may have finished between the two calls.
-    application.status = progress.application_status;
+    application.status = UI.normalizeStatus(progress.application_status);
+    // has_analysis decides Cancel versus Withdraw. The progress tells it too, if the API omits it.
+    application.has_analysis ??= progress.attempt_number != null;
+    latestProgress = progress;
 
     requestState.innerHTML = "";
     requestContent.hidden = false;
@@ -399,7 +638,7 @@ async function loadRequest() {
     renderProgress(progress);
 
     if (application.status === "PROCESSING") scheduleNextPoll();
-    if (application.status === "ANALYSIS_COMPLETED") {
+    if (application.has_analysis && STATUSES_WITH_RESULTS.includes(application.status)) {
       loadResults();
     } else {
       resultsSection.hidden = true;

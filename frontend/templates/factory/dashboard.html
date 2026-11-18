@@ -6,8 +6,11 @@
 <div class="card">
     <div class="card-body">
         <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
-            <h2 class="card-title mb-0">Latest requests</h2>
-            <a class="btn btn-primary btn-sm" href="/factory/requests/new">New request</a>
+            <div>
+                <h2 class="card-title mb-0">Latest requests</h2>
+                <div class="small text-secondary" id="requests-total"></div>
+            </div>
+            <a class="btn btn-primary btn-sm" href="/factory/requests/new"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New request</a>
         </div>
         <div id="latest-requests"></div>
     </div>

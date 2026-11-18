@@ -129,6 +129,26 @@ const API = {
     body.append("file", file);
     return request(`${ENDPOINTS.applications}/${applicationId}/documents`, { method: "POST", body });
   },
+  /** Changes the standard version, only while no analysis has run (README 12, rule 4). */
+  updateApplication(id, standardVersionId) {
+    return request(`${ENDPOINTS.applications}/${id}`, {
+      method: "PATCH",
+      json: { standard_version_id: standardVersionId },
+    });
+  },
+  /** DRAFT or NEEDS_REVISION to PENDING. The API checks that all required documents exist. */
+  submitApplication: (id) => request(`${ENDPOINTS.applications}/${id}/submit`, { method: "POST" }),
+  /** PENDING to CANCELLED, only if no analysis ever ran. */
+  cancelApplication(id, reason) {
+    return request(`${ENDPOINTS.applications}/${id}/cancel`, { method: "POST", json: { reason } });
+  },
+  /** To WITHDRAWN, after at least one analysis. */
+  withdrawApplication(id, reason) {
+    return request(`${ENDPOINTS.applications}/${id}/withdraw`, { method: "POST", json: { reason } });
+  },
+  /** Deletes a DRAFT and its files. */
+  deleteDraft: (id) => request(`${ENDPOINTS.applications}/${id}`, { method: "DELETE" }),
+
   getProgress: (id) => request(`${ENDPOINTS.applications}/${id}/progress`),
   getResult: (id) => request(`${ENDPOINTS.applications}/${id}/result`),
 };
