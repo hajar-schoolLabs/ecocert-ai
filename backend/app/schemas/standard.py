@@ -4,6 +4,7 @@ from typing import List, Optional
 from pydantic import BaseModel, Field
 
 from app.models.enums import StandardStatus
+from app.schemas.criterion import CriterionRead
 
 
 # ─── Standard ───
@@ -56,6 +57,10 @@ class StandardVersionRead(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class StandardVersionDetailRead(StandardVersionRead):
+    criteria: List[CriterionRead] = Field(default_factory=list)
 
 
 # Resolve forward refs

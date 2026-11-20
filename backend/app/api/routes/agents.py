@@ -5,7 +5,9 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.config import settings
 from app.core.dependencies import require_admin
+from app.models.enums import StandardStatus
 from app.models.user import User
+from app.services import standard_service
 
 router = APIRouter()
 
@@ -30,6 +32,15 @@ def extract_criteria(
         raise HTTPException(
             status_code=503,
             detail="AI features are disabled. Set AI_ENABLED=true and use the AI image.",
+        )
+
+    version = standard_service.get_standard_version(
+        db, standard_id, version_number
+    )
+    if version.status != StandardStatus.DRAFT:
+        raise HTTPException(
+            status_code=409,
+            detail="L’extraction est réservée aux versions en brouillon.",
         )
 
     try:

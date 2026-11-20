@@ -4,6 +4,7 @@ Public routes are provided by the public-site router. Factory routes render the
 authenticated application shell; browser scripts load business data from the API.
 """
 
+import os
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -16,6 +17,7 @@ from public_routes import render as render_public
 from public_routes import router as public_router
 
 BASE_DIR = Path(__file__).resolve().parent
+BROWSER_API_URL = os.getenv("BROWSER_API_URL", "http://localhost:8000")
 
 app = FastAPI(title="EcoCert AI - Frontend", docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
@@ -30,7 +32,7 @@ def render_factory(
     return templates.TemplateResponse(
         request,
         template,
-        {"page_title": page_title, **context},
+        {"page_title": page_title, "browser_api_url": BROWSER_API_URL, **context},
     )
 
 
@@ -53,6 +55,70 @@ async def register(request: Request):
         "register.html",
         "Create an account",
         card_class="auth-card-wide",
+    )
+
+
+@app.get("/admin", include_in_schema=False)
+async def admin_root():
+    return RedirectResponse(url="/admin/dashboard", status_code=303)
+
+
+@app.get("/admin/dashboard", response_class=HTMLResponse)
+async def admin_dashboard(request: Request):
+    return render_factory(
+        request,
+        "admin/dashboard.html",
+        "Tableau de bord",
+        active_page="admin_dashboard",
+    )
+
+
+@app.get("/admin/standards", response_class=HTMLResponse)
+async def admin_standards(request: Request):
+    return render_factory(
+        request,
+        "admin/standards.html",
+        "Normes",
+        active_page="admin_standards",
+    )
+
+
+@app.get("/admin/standards/{standard_id}", response_class=HTMLResponse)
+async def admin_standard_detail(request: Request, standard_id: int):
+    return render_factory(
+        request,
+        "admin/standard_detail.html",
+        "Détail de la norme",
+        active_page="admin_standards",
+        standard_id=standard_id,
+    )
+
+
+@app.get(
+    "/admin/standards/{standard_id}/versions/{version_number}",
+    response_class=HTMLResponse,
+)
+async def admin_standard_version_detail(
+    request: Request, standard_id: int, version_number: int
+):
+    return render_factory(
+        request,
+        "admin/standard_version_detail.html",
+        "Détail de la version",
+        active_page="admin_standards",
+        standard_id=standard_id,
+        version_number=version_number,
+    )
+
+
+@app.get("/admin/requests", response_class=HTMLResponse)
+async def admin_requests(request: Request):
+    return render_factory(
+        request,
+        "admin/unavailable.html",
+        "Demandes",
+        active_page="admin_requests",
+        section_title="Demandes",
     )
 
 

@@ -167,6 +167,12 @@ const UI = (() => {
       </div>`;
   }
 
+  const STANDARD_STATUS = {
+    DRAFT: { label: "Brouillon", tone: "neutral" },
+    PUBLISHED: { label: "Publié", tone: "success" },
+    CLOSED: { label: "Clôturé", tone: "neutral" },
+  };
+
   const AGENT_STATUS = {
     PENDING: { label: "Pending", tone: "neutral" },
     PROCESSING: { label: "Processing", tone: "warning" },
@@ -335,7 +341,8 @@ const UI = (() => {
   }
 
   return {
-    OUTCOME_LABELS, APPLICATION_STATUS, AGENT_STATUS, COMPLIANCE_STATUS, RECOMMENDATION, DECISION,
+    OUTCOME_LABELS, APPLICATION_STATUS, STANDARD_STATUS, AGENT_STATUS,
+    COMPLIANCE_STATUS, RECOMMENDATION, DECISION,
     DOCUMENT_TYPES, SECTORS, CLOSED_STATUSES, LOCKED_MESSAGE,
     normalizeStatus, allowedActions, lifecycleSteps, lifecycleBar, lifecycleMini,
     escape, badge, formatDate, submittedText, formatFileSize, validateFile,

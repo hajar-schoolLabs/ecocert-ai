@@ -1,0 +1,18 @@
+{% extends "admin/base.html" %}
+
+{% block content %}
+<p class="mb-3">
+    <a href="/admin/standards/{{ standard_id }}">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i> Retour à la norme
+    </a>
+</p>
+<div id="standard-version-detail" aria-live="polite"></div>
+{% endblock %}
+
+{% block admin_page_scripts %}
+<script>
+    window.standardId = {{ standard_id }};
+    window.versionNumber = {{ version_number }};
+</script>
+<script src="{{ url_for('static', path='js/pages/admin-standard-version-detail.js') }}"></script>
+{% endblock %}
