@@ -36,6 +36,18 @@ Verify the model:
 docker compose -f docker-compose.yml -f docker-compose.ai.yml exec ollama ollama list
 ```
 
+### Prototype sensor CSV units
+
+For the prototype sensor CSV files in `test_data/applications`, the `NOx`,
+`SO2`, and `PM` columns are expressed in `mg/Nm3`. The caller supplies this
+convention explicitly in each sensor column's `SensorColumnMetadata`; the CSV
+reader does not infer units and the values are not converted.
+
+If a sensor file explicitly states a different unit, pass that stated unit in
+the metadata instead. Agent 3 preserves it and reports a compatibility issue
+when it differs from the Agent 2 emission unit; it does not replace the file's
+unit or convert the values.
+
 Create the development admin used for manual API testing:
 
 ```powershell

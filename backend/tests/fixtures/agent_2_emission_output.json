@@ -1,0 +1,58 @@
+{
+  "file": "atlas_cement_emission_report.pdf",
+  "kind": "emission_report",
+  "schema_version": "1.0",
+  "status": "OK",
+  "factory_id": null,
+  "factory_name": "Atlas Cement Co.",
+  "reporting_period": {
+    "start": "2024-01-01",
+    "end": "2024-12-31"
+  },
+  "emissions": [
+    {
+      "pollutant": "NOx",
+      "category": "main",
+      "value": 450.0,
+      "unit": "mg/Nm3",
+      "period": "2024",
+      "aggregation": "annual_mean",
+      "reported_limit": 600.0,
+      "source_document": "emission_report",
+      "source_page": 1,
+      "source_text": "NOx | 450 | 600 | ✓ Conforme",
+      "confidence": 0.95,
+      "needs_review": false
+    },
+    {
+      "pollutant": "SO2",
+      "category": "main",
+      "value": 280.0,
+      "unit": "mg/Nm3",
+      "period": "2024",
+      "aggregation": "annual_mean",
+      "reported_limit": 400.0,
+      "source_document": "emission_report",
+      "source_page": 1,
+      "source_text": "SO₂ | 280 | 400 | ✓ Conforme",
+      "confidence": 0.95,
+      "needs_review": false
+    },
+    {
+      "pollutant": "PM",
+      "category": "main",
+      "value": 22.0,
+      "unit": "mg/Nm3",
+      "period": "2024",
+      "aggregation": "annual_mean",
+      "reported_limit": 25.0,
+      "source_document": "emission_report",
+      "source_page": 1,
+      "source_text": "PM | 22 | 25 | ✓ Conforme",
+      "confidence": 0.95,
+      "needs_review": false
+    }
+  ],
+  "other_values": [],
+  "warnings": []
+}
