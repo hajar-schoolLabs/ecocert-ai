@@ -25,12 +25,13 @@
     <div class="app-shell">
         <aside class="sidebar offcanvas-lg offcanvas-start" id="sidebar" tabindex="-1" aria-label="Main navigation">
             <div class="sidebar-inner">
-                <a class="sidebar-brand" href="/factory/dashboard">
+                <a class="sidebar-brand" href="{% block sidebar_brand_url %}/factory/dashboard{% endblock %}">
                     <img src="{{ url_for('static', path='images/ecocert-icon-light.png') }}" alt="">
                     <span>EcoCert AI</span>
                 </a>
 
                 <nav>
+                    {% block sidebar_navigation %}
                     <a class="sidebar-link {{ 'active' if active_page == 'dashboard' }}" href="/factory/dashboard">
                         <i class="bi bi-speedometer2" aria-hidden="true"></i> Dashboard
                     </a>
@@ -43,6 +44,7 @@
                     <a class="sidebar-link {{ 'active' if active_page == 'profile' }}" href="/factory/profile">
                         <i class="bi bi-building" aria-hidden="true"></i> Factory profile
                     </a>
+                    {% endblock %}
                 </nav>
 
                 <div class="sidebar-footer">
@@ -76,6 +78,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     {% block vendor_scripts %}{% endblock %}
+    <script>window.ECOCERT_API_BASE_URL = {{ browser_api_url | tojson }};</script>
     <script src="{{ url_for('static', path='js/api.js') }}"></script>
     <script src="{{ url_for('static', path='js/ui.js') }}"></script>
     <script src="{{ url_for('static', path='js/auth.js') }}"></script>

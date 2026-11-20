@@ -5,10 +5,23 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.dependencies import get_current_user
 from app.core.security import create_access_token, verify_password
 from app.models.user import User
 
 router = APIRouter()
+
+
+@router.get("/me")
+def read_current_user(user: User = Depends(get_current_user)):
+    """Return the authenticated user's public profile and role."""
+    role = user.role.value if hasattr(user.role, "value") else str(user.role)
+    return {
+        "id": user.id,
+        "name": user.name,
+        "email": user.email,
+        "role": role,
+    }
 
 
 @router.post("/login")

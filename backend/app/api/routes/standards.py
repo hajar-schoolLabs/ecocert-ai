@@ -2,14 +2,16 @@
 from typing import List
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.dependencies import require_admin, get_current_user
 from app.models.user import User
+from app.schemas.criterion import CriterionRead, CriterionReplacement
 from app.schemas.standard import (
-    StandardCreate, StandardRead, StandardUpdate,
-    StandardVersionCreate, StandardVersionRead,
+    StandardCreate, StandardRead, StandardUpdate, StandardVersionCreate,
+    StandardVersionDetailRead, StandardVersionRead,
 )
 from app.services import standard_service
 
@@ -48,6 +50,52 @@ def get_standard(
     user: User = Depends(get_current_user),
 ):
     return standard_service.get_standard(db, standard_id)
+
+
+@router.get(
+    "/{standard_id}/versions/{version_number}",
+    response_model=StandardVersionDetailRead,
+)
+def get_standard_version(
+    standard_id: int,
+    version_number: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_admin),
+):
+    return standard_service.get_standard_version(db, standard_id, version_number)
+
+
+@router.get("/{standard_id}/versions/{version_number}/pdf")
+def get_standard_version_pdf(
+    standard_id: int,
+    version_number: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_admin),
+):
+    path = standard_service.get_standard_version_pdf_path(
+        db, standard_id, version_number
+    )
+    return FileResponse(
+        path,
+        media_type="application/pdf",
+        headers={"Content-Disposition": "inline"},
+    )
+
+
+@router.put(
+    "/{standard_id}/versions/{version_number}/criteria",
+    response_model=List[CriterionRead],
+)
+def replace_standard_version_criteria(
+    standard_id: int,
+    version_number: int,
+    payload: CriterionReplacement,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_admin),
+):
+    return standard_service.replace_validated_criteria(
+        db, standard_id, version_number, payload.criteria
+    )
 
 
 @router.put("/{standard_id}", response_model=StandardRead)

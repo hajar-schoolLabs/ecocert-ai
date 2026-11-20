@@ -3,7 +3,7 @@
  * Pages call functions like API.getApplications() and never use fetch() directly.
  */
 
-const API_BASE_URL = "http://localhost:8000";
+const API_BASE_URL = window.ECOCERT_API_BASE_URL || "http://localhost:8000";
 const TOKEN_KEY = "ecocert_token";
 
 // Every path is defined here, so a future rename is one line.
@@ -13,6 +13,8 @@ const ENDPOINTS = {
   me: "/api/auth/me",
   myFactory: "/api/factories/me",
   publishedStandards: "/api/standards/published",
+  standards: "/api/standards/",
+  agents: "/api/agents",
   applications: "/api/applications",
 };
 
@@ -90,6 +92,26 @@ async function request(path, { method = "GET", json, body, headers = {}, signedI
   return data;
 }
 
+async function requestBlob(path) {
+  const headers = {};
+  const token = TokenStore.get();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, { headers });
+  } catch {
+    throw new ApiError(0, SERVER_UNAVAILABLE);
+  }
+
+  if (response.status === 401 && token) handleExpiredSession();
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw new ApiError(response.status, readErrorMessage(response.status, data));
+  }
+  return response.blob();
+}
+
 const API = {
   /**
    * OAuth2 login: the form field is "username" but it holds the email.
@@ -111,6 +133,31 @@ const API = {
   updateMyFactory: (factory) => request(ENDPOINTS.myFactory, { method: "PUT", json: factory }),
 
   getPublishedStandards: () => request(ENDPOINTS.publishedStandards),
+
+  getStandards: () => request(`${ENDPOINTS.standards}?skip=0&limit=100`),
+  getStandard: (id) => request(`${ENDPOINTS.standards}${encodeURIComponent(id)}`),
+  createStandard: (formData) =>
+    request(ENDPOINTS.standards, { method: "POST", body: formData }),
+  deleteStandard: (id) =>
+    request(`${ENDPOINTS.standards}${encodeURIComponent(id)}`, { method: "DELETE" }),
+  getStandardVersion: (standardId, versionNumber) =>
+    request(
+      `${ENDPOINTS.standards}${encodeURIComponent(standardId)}/versions/${encodeURIComponent(versionNumber)}`,
+    ),
+  getStandardVersionPdf: (standardId, versionNumber) =>
+    requestBlob(
+      `${ENDPOINTS.standards}${encodeURIComponent(standardId)}/versions/${encodeURIComponent(versionNumber)}/pdf`,
+    ),
+  extractStandardCriteria: (standardId, versionNumber) =>
+    request(
+      `${ENDPOINTS.agents}/standards/${encodeURIComponent(standardId)}/versions/${encodeURIComponent(versionNumber)}/extract-criteria`,
+      { method: "POST" },
+    ),
+  replaceStandardVersionCriteria: (standardId, versionNumber, criteria) =>
+    request(
+      `${ENDPOINTS.standards}${encodeURIComponent(standardId)}/versions/${encodeURIComponent(versionNumber)}/criteria`,
+      { method: "PUT", json: { criteria } },
+    ),
 
   getApplications(status = "") {
     const query = status ? `?status=${encodeURIComponent(status)}` : "";

@@ -2,7 +2,7 @@
 
 const REASON_MESSAGES = {
   expired: { text: "Your session has expired. Please sign in again.", tone: "warning" },
-  forbidden: { text: "This space is reserved for factory accounts.", tone: "danger" },
+  forbidden: { text: "Your account cannot access that space.", tone: "danger" },
   registered: { text: "Your account has been created. You can now sign in.", tone: "success" },
 };
 
@@ -22,8 +22,8 @@ loginForm.addEventListener("submit", async (event) => {
   const { email, password } = UI.readForm(loginForm);
   UI.setBusy(loginButton, true);
   try {
-    await Auth.signIn(email, password);
-    window.location.href = "/factory/dashboard";
+    const user = await Auth.signIn(email, password);
+    window.location.href = user.role === "ADMIN" ? "/admin/dashboard" : "/factory/dashboard";
   } catch (error) {
     UI.showAlert(error.message);
     UI.setBusy(loginButton, false);

@@ -5,21 +5,26 @@
  */
 
 const Auth = (() => {
+  const ADMIN_ROLE = "ADMIN";
   const FACTORY_ROLE = "FACTORY";
+  const ROLE_HOME = {
+    [ADMIN_ROLE]: "/admin/dashboard",
+    [FACTORY_ROLE]: "/factory/dashboard",
+  };
 
   function logout() {
     TokenStore.clear();
     window.location.href = "/login";
   }
 
-  /** Signs in, then keeps the token only if the account is a factory. */
+  /** Signs in, then keeps the token only for a supported application role. */
   async function signIn(email, password) {
     const { access_token: token } = await API.login(email, password);
     TokenStore.set(token);
     const user = await API.getMe();
-    if (user.role !== FACTORY_ROLE) {
+    if (!ROLE_HOME[user.role]) {
       TokenStore.clear();
-      throw new ApiError(403, "This space is reserved for factory accounts.");
+      throw new ApiError(403, "This account cannot access the application.");
     }
     return user;
   }
@@ -41,7 +46,7 @@ const Auth = (() => {
    * Runs at the top of every protected page. The page stays hidden until the
    * user is confirmed, then loadPage(user) fills it.
    */
-  async function protectPage(loadPage) {
+  async function protectPage(loadPage, requiredRole) {
     if (!TokenStore.get()) {
       window.location.href = "/login";
       return;
@@ -56,9 +61,14 @@ const Auth = (() => {
       return;
     }
 
-    if (user.role !== FACTORY_ROLE) {
-      TokenStore.clear();
-      window.location.href = "/login?reason=forbidden";
+    if (user.role !== requiredRole) {
+      const destination = ROLE_HOME[user.role];
+      if (destination) {
+        window.location.href = destination;
+      } else {
+        TokenStore.clear();
+        window.location.href = "/login?reason=forbidden";
+      }
       return;
     }
 
@@ -67,5 +77,10 @@ const Auth = (() => {
     loadPage(user);
   }
 
-  return { signIn, logout, protectPage };
+  return {
+    signIn,
+    logout,
+    protectPage: (loadPage) => protectPage(loadPage, FACTORY_ROLE),
+    protectAdminPage: (loadPage) => protectPage(loadPage, ADMIN_ROLE),
+  };
 })();

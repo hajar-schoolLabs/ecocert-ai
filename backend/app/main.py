@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
 from app.core.database import Base, engine
-from app.api.routes import auth, demandes, standards
+from app.api.routes import agents, auth, demandes, standards
 
 # Create tables (dev only - use Alembic in production)
 Base.metadata.create_all(bind=engine)
@@ -33,10 +33,7 @@ app.include_router(auth.router, prefix="/api/auth", tags=["Auth"])
 app.include_router(standards.router, prefix="/api/standards", tags=["Standards"])
 app.include_router(demandes.router, prefix="/api/demandes", tags=["Demandes"])
 
-# ─── AI routes (only if AI_ENABLED=true) ───
-if settings.AI_ENABLED:
-    from app.api.routes import agents
-    app.include_router(agents.router, prefix="/api/agents", tags=["Agents IA"])
+app.include_router(agents.router, prefix="/api/agents", tags=["Agents IA"])
 
 
 @app.get("/", tags=["Health"])

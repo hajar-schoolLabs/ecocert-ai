@@ -11,6 +11,12 @@ const UI = (() => {
     ERROR: { label: "Processing error", tone: "danger" },
   };
 
+  const STANDARD_STATUS = {
+    DRAFT: { label: "Brouillon", tone: "neutral" },
+    PUBLISHED: { label: "Publié", tone: "success" },
+    CLOSED: { label: "Clôturé", tone: "neutral" },
+  };
+
   const AGENT_STATUS = {
     PENDING: { label: "Pending", tone: "neutral" },
     PROCESSING: { label: "Processing", tone: "warning" },
@@ -168,7 +174,7 @@ const UI = (() => {
   }
 
   return {
-    APPLICATION_STATUS, AGENT_STATUS, COMPLIANCE_STATUS, RECOMMENDATION, DECISION,
+    APPLICATION_STATUS, STANDARD_STATUS, AGENT_STATUS, COMPLIANCE_STATUS, RECOMMENDATION, DECISION,
     DOCUMENT_TYPES, SECTORS,
     escape, badge, formatDate, formatFileSize, validateFile,
     showLoading, showEmpty, showError, showAlert, requestsTable, readForm, setBusy,
