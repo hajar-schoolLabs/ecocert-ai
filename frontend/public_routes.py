@@ -1,6 +1,6 @@
-"""Routes du site PUBLIC (accueil, standards, annuaire des usines certifiées).
+﻿"""Routes du site PUBLIC (accueil, standards, annuaire des usines certifiÃ©es).
 
-Ce module est un APIRouter autonome : il peut être inclus dans n'importe quelle
+Ce module est un APIRouter autonome : il peut Ãªtre inclus dans n'importe quelle
 application FastAPI avec `app.include_router(public_router)`.
 Les gabarits Jinja2 sont dans templates/public/.
 """
@@ -41,10 +41,9 @@ def date_en(value: str) -> str:
 
 templates.env.filters["date_en"] = date_en
 templates.env.globals["DOCUMENT_LABELS"] = DOCUMENT_LABELS
-templates.env.globals["THRESHOLD_UNIT"] = "mg/Nm³"  # à confirmer avec l'enseignant
+templates.env.globals["THRESHOLD_UNIT"] = "mg/NmÂ³"  # Ã  confirmer avec l'enseignant
 templates.env.globals["USE_MOCK"] = data.USE_MOCK
-templates.env.globals["APP_URL"] = "/usine/demandes"  # espace connecté (usine / admin) : à adapter quand la connexion existera
-
+templates.env.globals["APP_URL"] = "/login"  # espace connecté : la page de connexion redirige selon le rôle
 router = APIRouter()
 
 
@@ -87,7 +86,7 @@ async def factories_page(request: Request, q: str = "", sector: str = "", countr
     error = False
     factories, all_factories = [], []
     try:
-        all_factories = await data.list_factories()  # sert aux listes déroulantes
+        all_factories = await data.list_factories()  # sert aux listes dÃ©roulantes
         factories = await data.list_factories(q, sector, country)
     except data.ApiError:
         error = True
@@ -114,3 +113,6 @@ async def factory_detail(request: Request, factory_id: int):
     except data.ApiError:
         return render(request, "public/factory_detail.html", active="factories", factory=None, error=True)
     return render(request, "public/factory_detail.html", active="factories", factory=factory, error=False)
+
+
+
