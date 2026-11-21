@@ -1,58 +1,33 @@
 """Pydantic schemas for Agent 4 - Scoring Agent.
 
-Inputs: the outputs of Agent 2 (emissions) and Agent 3 (verification), and the
-scoring rules of the standard version. The limits come from Agent 1
-(StandardCriteria, in agent_1_schema.py).
+Inputs are validated with the schemas of the other agents, so a format change
+there is caught here instead of being misread:
+- limits: StandardCriteria (Agent 1, agent_1_schema.py)
+- declared emissions: EmissionReport (Agent 2, agent_2_schema.py)
+- document checks: Agent3VerificationOutput (Agent 3, agent_3_schema.py)
 
-The Agent 2 and Agent 3 formats follow agents_doc.md. They are not final yet:
-update them here when Rim and the Agent 3 owner commit their own schemas.
+This file holds the scoring rules and the Agent 4 result.
 """
 from typing import Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.agents.output_schemas.agent_2_schema import EmissionReport
+from app.agents.output_schemas.agent_3_schema import Agent3VerificationOutput
+
 MAIN_POLLUTANTS = ("NOx", "SO2", "PM")
 ADDITIONAL_POLLUTANTS = ("HCl", "HF", "TOC")
 
+# Agent 3 status values (agent_3_verif.py) read by Agent 4
+PERMIT_VALID_STATUSES = {"valid", "not_expired_on_evaluation_date"}
+PERMIT_EXPIRED_STATUSES = {"expired"}
+INSPECTION_CHECKED_STATUSES = {"facts_extracted", "compliant"}
+INSPECTION_FAILED_STATUSES = {"non_compliant"}
+MISSING_STATUS = "missing"
 
-# ─── Input: Agent 2 (emissions declared by the factory) ───
-class EmissionValue(BaseModel):
-    pollutant: str
-    value: Optional[float] = None  # null = not declared, never 0
-    unit: Optional[str] = None
-    period: Optional[str] = None
-    source_document: Optional[str] = None
-    source_page: Optional[int] = None
-
-
-class EmissionsInput(BaseModel):
-    factory_id: Optional[int] = None
-    emissions: List[EmissionValue] = Field(default_factory=list)
-
-
-# ─── Input: Agent 3 (document checks) ───
-class DocumentCheck(BaseModel):
-    type: str  # "permit", "inspection_report", ...
-    status: str  # permit: valid | expired | missing ; inspection: compliant | non_compliant | missing
-    expiry_date: Optional[str] = None
-    source_key: Optional[str] = None
-    violations: List[str] = Field(default_factory=list)
-
-
-class Inconsistency(BaseModel):
-    type: str
-    pollutant: Optional[str] = None
-    declared: Optional[float] = None
-    measured: Optional[float] = None
-    severity: Literal["critical", "major", "minor"]
-
-
-class VerificationInput(BaseModel):
-    documents: List[DocumentCheck] = Field(default_factory=list)
-    inconsistencies: List[Inconsistency] = Field(default_factory=list)
-    documentary_status: Optional[str] = None
-    # Sensor value per pollutant (asked from Agent 3, not in agents_doc.md yet)
-    sensor_values: Dict[str, Optional[float]] = Field(default_factory=dict)
+# Re-exported so the scoring code has one place to import its inputs from
+EmissionsInput = EmissionReport
+VerificationInput = Agent3VerificationOutput
 
 
 # ─── Scoring rules (StandardVersion.scoring_rules, optional) ───
@@ -102,6 +77,9 @@ class CriterionScore(BaseModel):
     points: float
     max_points: float
     is_blocking: bool
+    # True when the value is usable but a human should check it
+    # (Agent 2 flag, or a sensor value that is only indicative)
+    needs_review: bool = False
     justification: str
 
 
