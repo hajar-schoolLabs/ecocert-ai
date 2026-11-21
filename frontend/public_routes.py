@@ -41,7 +41,9 @@ def date_en(value: str) -> str:
 
 templates.env.filters["date_en"] = date_en
 templates.env.globals["DOCUMENT_LABELS"] = DOCUMENT_LABELS
-templates.env.globals["THRESHOLD_UNIT"] = "mg/NmÂ³"  # Ã  confirmer avec l'enseignant
+""" templates.env.globals["THRESHOLD_UNIT"] = "mg/NmÂ³"  # Ã  confirmer avec l'enseignant
+ """
+templates.env.globals["THRESHOLD_UNIT"] = "mg/Nm\u00b3"  # to confirm with the teacher
 templates.env.globals["USE_MOCK"] = data.USE_MOCK
 templates.env.globals["APP_URL"] = "/login"  # espace connecté : la page de connexion redirige selon le rôle
 router = APIRouter()

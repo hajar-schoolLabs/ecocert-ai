@@ -1,0 +1,83 @@
+"""Demandes de certification vues par l'ADMINISTRATEUR (toutes les usines).
+
+Montage dans main.py :
+    from app.api.routes import admin_applications
+    app.include_router(admin_applications.router, prefix="/api/admin/applications", tags=["Admin: applications"])
+
+  GET /api/admin/applications?status=&q=   demandes envoyées (les brouillons ne sont jamais visibles), plus récentes d'abord
+  GET /api/admin/applications/{id}         détail : usine, standard, documents actifs, historique des statuts
+
+Lecture seule. Réservé au rôle ADMIN (require_admin). Pas de téléchargement de fichier ici.
+"""
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session, joinedload, selectinload
+
+from app.core.database import get_db
+from app.core.dependencies import require_admin
+from app.models.application import Application
+from app.models.enums import ApplicationStatus as AS
+from app.models.standard_version import StandardVersion
+
+router = APIRouter(dependencies=[Depends(require_admin)])
+
+
+def _row(a: Application) -> dict:
+    active_docs = [d for d in a.documents if d.superseded_at is None]
+    return {
+        "id": a.id,
+        "status": a.status,
+        "submitted_at": a.submitted_at,
+        "updated_at": a.updated_at,
+        "factory": {"id": a.factory.id, "name": a.factory.name, "sector": a.factory.sector, "country": a.factory.country},
+        "standard_name": a.standard_version.standard.name,
+        "version_number": a.standard_version.version_number,
+        "documents_count": len(active_docs),
+    }
+
+
+def _load():
+    return (
+        joinedload(Application.factory),
+        joinedload(Application.standard_version).joinedload(StandardVersion.standard),
+        selectinload(Application.documents),
+    )
+
+
+@router.get("")
+def list_applications(
+    status: Annotated[AS | None, Query()] = None,
+    q: Annotated[str, Query(max_length=100)] = "",
+    db: Session = Depends(get_db),
+):
+    query = db.query(Application).options(*_load()).filter(Application.status != AS.DRAFT)  # un brouillon est privé
+    if status:
+        query = query.filter(Application.status == status)
+    rows = [_row(a) for a in query.order_by(Application.submitted_at.desc(), Application.id.desc()).all()]
+    q = q.strip().lower()
+    return [r for r in rows if not q or q in r["factory"]["name"].lower()]
+
+
+@router.get("/{application_id}")
+def get_application(application_id: int, db: Session = Depends(get_db)):
+    a = (
+        db.query(Application)
+        .options(*_load(), selectinload(Application.status_history))
+        .filter(Application.id == application_id, Application.status != AS.DRAFT)
+        .first()
+    )
+    if a is None:
+        raise HTTPException(404, "Application not found")
+    return {
+        **_row(a),
+        "documents": [
+            {"id": d.id, "document_type": d.document_type, "original_filename": d.original_filename,
+             "mime_type": d.mime_type, "size_bytes": d.size_bytes, "uploaded_at": d.uploaded_at}
+            for d in sorted(a.documents, key=lambda d: d.id) if d.superseded_at is None
+        ],
+        "status_history": [
+            {"from_status": h.from_status, "to_status": h.to_status, "changed_at": h.changed_at, "reason": h.reason}
+            for h in a.status_history
+        ],
+    }

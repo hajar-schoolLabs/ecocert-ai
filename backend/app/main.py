@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
 # from app.core.database import Base, engine
-from app.api.routes import agents, applications, auth, demandes, factories, public, standards
+from app.api.routes import agents, applications, auth, demandes, factories, public, standards, admin_applications
 
 # The database schema is managed by Alembic only. create_all made the tables
 # before the migrations ran, so "alembic upgrade head" then failed with
@@ -44,6 +44,7 @@ app.include_router(demandes.router, prefix="/api/demandes", tags=["Demandes"])
 
 app.include_router(agents.router, prefix="/api/agents", tags=["Agents IA"])
 app.include_router(public.router, prefix="/api/public", tags=["Public"])
+app.include_router(admin_applications.router, prefix="/api/admin/applications", tags=["Admin: applications"])
 
 @app.get("/", tags=["Health"])
 def health():
@@ -58,3 +59,5 @@ def health():
 @app.get("/api/stats", tags=["Health"])
 def stats():
     return {"standards": 0, "demandes": 0, "certified": 0}
+
+

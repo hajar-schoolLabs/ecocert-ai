@@ -37,9 +37,9 @@ function renderCriterionEditor(criterion) {
     <div class="card mb-3 criterion-edit-card">
       <div class="card-body">
         <div class="d-flex align-items-center justify-content-between mb-3">
-          <h4 class="h6 mb-0">Critère ${index + 1}</h4>
+          <h4 class="h6 mb-0">Criterion ${index + 1}</h4>
           <button class="btn btn-outline-danger btn-sm" type="button" data-remove-criterion>
-            Retirer
+            Remove
           </button>
         </div>
         <div class="row g-3">
@@ -47,59 +47,59 @@ function renderCriterionEditor(criterion) {
             <label class="form-label" for="${id("code")}">Code</label>
             <input class="form-control" id="${id("code")}" name="code" maxlength="100"
                    value="${value("code")}" required>
-            <div class="invalid-feedback">Saisissez le code du critère.</div>
+            <div class="invalid-feedback">Enter the criterion code.</div>
           </div>
           <div class="col-md-8">
-            <label class="form-label" for="${id("label")}">Libellé</label>
+            <label class="form-label" for="${id("label")}">Label</label>
             <input class="form-control" id="${id("label")}" name="label" maxlength="200"
                    value="${value("label")}" required>
-            <div class="invalid-feedback">Saisissez le libellé du critère.</div>
+            <div class="invalid-feedback">Enter the criterion label.</div>
           </div>
           <div class="col-md-3">
-            <label class="form-label" for="${id("operator")}">Opérateur</label>
+            <label class="form-label" for="${id("operator")}">Operator</label>
             <select class="form-select" id="${id("operator")}" name="operator" required>
-              <option value="" disabled ${criterion.operator ? "" : "selected"}>Sélectionnez…</option>
+              <option value="" disabled ${criterion.operator ? "" : "selected"}>Select…</option>
               ${operators.map((operator) => `
                 <option value="${operator}" ${criterion.operator === operator ? "selected" : ""}>
                   ${operator}
                 </option>`).join("")}
             </select>
-            <div class="invalid-feedback">Sélectionnez l’opérateur indiqué par la norme.</div>
+            <div class="invalid-feedback">Select the operator given by the standard.</div>
           </div>
           <div class="col-md-3">
-            <label class="form-label" for="${id("threshold_value")}">Seuil</label>
+            <label class="form-label" for="${id("threshold_value")}">Threshold</label>
             <input class="form-control" type="number" step="any"
                    id="${id("threshold_value")}" name="threshold_value"
                    value="${value("threshold_value")}" required>
-            <div class="invalid-feedback">Saisissez un seuil vérifié dans la norme.</div>
+            <div class="invalid-feedback">Enter a threshold checked against the standard.</div>
           </div>
           <div class="col-md-3">
-            <label class="form-label" for="${id("unit")}">Unité</label>
+            <label class="form-label" for="${id("unit")}">Unit</label>
             <input class="form-control" id="${id("unit")}" name="unit" maxlength="50"
                    value="${value("unit")}" required>
-            <div class="invalid-feedback">Saisissez l’unité indiquée par la norme.</div>
+            <div class="invalid-feedback">Enter the unit given by the standard.</div>
           </div>
           <div class="col-md-3">
-            <label class="form-label" for="${id("weight")}">Pondération</label>
+            <label class="form-label" for="${id("weight")}">Weight</label>
             <input class="form-control" type="number" min="0" max="100" step="0.01"
                    id="${id("weight")}" name="weight" value="${value("weight")}">
-            <div class="invalid-feedback">Saisissez une valeur de 0 à 100 ou laissez vide si non définie.</div>
+            <div class="invalid-feedback">Enter a value from 0 to 100, or leave empty if not defined.</div>
           </div>
           <div class="col-md-8">
-            <label class="form-label" for="${id("comparison_basis")}">Base de comparaison</label>
+            <label class="form-label" for="${id("comparison_basis")}">Comparison basis</label>
             <input class="form-control" id="${id("comparison_basis")}" name="comparison_basis"
                    maxlength="150" value="${value("comparison_basis")}"
                    required>
-            <div class="invalid-feedback">Saisissez la base de comparaison vérifiée.</div>
+            <div class="invalid-feedback">Enter the verified comparison basis.</div>
           </div>
           <div class="col-md-4">
-            <label class="form-label" for="${id("is_blocking")}">Critère bloquant</label>
+            <label class="form-label" for="${id("is_blocking")}">Blocking criterion</label>
             <select class="form-select" id="${id("is_blocking")}" name="is_blocking">
-              <option value="" disabled ${criterion.is_blocking === null || criterion.is_blocking === undefined || criterion.is_blocking === "" ? "selected" : ""}>Sélectionnez…</option>
-              <option value="false" ${criterion.is_blocking === false || criterion.is_blocking === "false" ? "selected" : ""}>Non</option>
-              <option value="true" ${criterion.is_blocking === true || criterion.is_blocking === "true" ? "selected" : ""}>Oui</option>
+              <option value="" disabled ${criterion.is_blocking === null || criterion.is_blocking === undefined || criterion.is_blocking === "" ? "selected" : ""}>Select…</option>
+              <option value="false" ${criterion.is_blocking === false || criterion.is_blocking === "false" ? "selected" : ""}>No</option>
+              <option value="true" ${criterion.is_blocking === true || criterion.is_blocking === "true" ? "selected" : ""}>Yes</option>
             </select>
-            <div class="invalid-feedback">Choisissez Oui ou Non, ou laissez vide si non défini.</div>
+            <div class="invalid-feedback">Choose Yes or No, or leave empty if not defined.</div>
           </div>
         </div>
       </div>
@@ -108,7 +108,7 @@ function renderCriterionEditor(criterion) {
 
 function renderSavedCriteria(criteria) {
   if (!criteria.length) {
-    return '<p class="text-secondary mb-0">Aucun critère validé n’est enregistré.</p>';
+    return '<p class="text-secondary mb-0">No validated criterion is registered.</p>';
   }
 
   const rows = criteria.map((criterion) => {
@@ -124,11 +124,11 @@ function renderSavedCriteria(criteria) {
       <td>${threshold}</td>
       <td>${UI.escape(criterion.comparison_basis)}</td>
       <td>${criterion.weight === null || criterion.weight === undefined
-        ? "Non défini"
+        ? "Not defined"
         : UI.escape(criterion.weight)}</td>
       <td>${criterion.is_blocking === null || criterion.is_blocking === undefined
-        ? "Non défini"
-        : criterion.is_blocking ? "Oui" : "Non"}</td>
+        ? "Not defined"
+        : criterion.is_blocking ? "Yes" : "No"}</td>
     </tr>`;
   }).join("");
   return `
@@ -136,8 +136,8 @@ function renderSavedCriteria(criteria) {
       <table class="table align-middle">
         <thead>
           <tr>
-            <th>Code</th><th>Libellé</th><th>Seuil</th>
-            <th>Base de comparaison</th><th>Pondération</th><th>Bloquant</th>
+            <th>Code</th><th>Label</th><th>Threshold</th>
+            <th>Comparison basis</th><th>Weight</th><th>Blocking</th>
           </tr>
         </thead>
         <tbody>${rows}</tbody>
@@ -160,8 +160,8 @@ function renderVersion(standard, version) {
       <div class="col-xl-5">
         <section class="card h-100">
           <div class="card-body">
-            <h3 class="h5 card-title">PDF original</h3>
-            <p class="text-secondary">Document source associé à cette version.</p>
+            <h3 class="h5 card-title">Original PDF</h3>
+            <p class="text-secondary">Source document attached to this version.</p>
             <div id="standard-version-pdf" aria-live="polite"></div>
           </div>
         </section>
@@ -170,44 +170,44 @@ function renderVersion(standard, version) {
         <section class="card mb-4">
           <div class="card-body">
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-              <h3 class="h5 card-title mb-0">Extraction Agent 1</h3>
+              <h3 class="h5 card-title mb-0">Agent 1 extraction</h3>
               <button class="btn btn-outline-primary" type="button" data-extract-criteria
                       ${isDraft ? "" : "disabled"}>
-                Lancer l’extraction
+                Run the extraction
               </button>
             </div>
             <p class="text-secondary mt-2 mb-0">
-              La sortie brute est conservée séparément des critères validés.
+              The raw output is kept separate from the validated criteria.
             </p>
             <details class="mt-3">
-              <summary>Consulter la sortie brute</summary>
+              <summary>View the raw output</summary>
               <pre class="bg-body-tertiary p-3 mt-2 rounded text-wrap" id="raw-extracted-criteria"></pre>
             </details>
           </div>
         </section>
         <section class="card">
           <div class="card-body">
-            <h3 class="h5 card-title">Critères validés</h3>
+            <h3 class="h5 card-title">Validated criteria</h3>
             ${isDraft && hasExtraction ? `
               <p class="text-secondary">
-                Vérifiez les données de la source. Si la règle métier les définit, renseignez
-                la pondération et le caractère bloquant; sinon laissez ces champs vides.
-                Ne les déduisez pas du PDF.
+                Check the data against the source. If the business rule defines them, fill in
+                the weight and the blocking flag; otherwise leave these fields empty.
+                Do not infer them from the PDF.
               </p>
               <form id="criteria-form" novalidate>
                 <div id="criterion-editors"></div>
                 <div class="d-flex flex-wrap gap-2">
                   <button class="btn btn-outline-primary" type="button" data-add-criterion>
-                    Ajouter un critère
+                    Add a criterion
                   </button>
                   <button class="btn btn-primary" type="submit" data-save-criteria>
-                    Enregistrer les critères validés
+                    Save the validated criteria
                   </button>
                 </div>
               </form>` : `
               ${!isDraft
-                ? '<p class="alert alert-info">Cette version n’est pas en brouillon. Ses critères sont en lecture seule.</p>'
-                : '<p class="alert alert-info">Aucune sortie d’extraction n’est disponible. Les critères ne peuvent pas encore être validés.</p>'}
+                ? '<p class="alert alert-info">This version is not a draft. Its criteria are read-only.</p>'
+                : '<p class="alert alert-info">No extraction output is available. The criteria cannot be validated yet.</p>'}
               <div id="saved-criteria"></div>`}
           </div>
         </section>
@@ -216,7 +216,7 @@ function renderVersion(standard, version) {
 
   document.getElementById("raw-extracted-criteria").textContent = hasExtraction
     ? JSON.stringify(rawCriteria, null, 2)
-    : "Aucune extraction enregistrée.";
+    : "No extraction registered.";
 
   if (isDraft && hasExtraction) {
     const editors = document.getElementById("criterion-editors");
@@ -230,7 +230,7 @@ function renderVersion(standard, version) {
 
 async function loadOriginalPdf(loadId) {
   const pdfContainer = document.getElementById("standard-version-pdf");
-  UI.showLoading(pdfContainer, "Chargement du PDF…");
+  UI.showLoading(pdfContainer, "Loading the PDF…");
   try {
     const pdf = await API.getStandardVersionPdf(window.standardId, window.versionNumber);
     if (loadId !== latestVersionLoad) return;
@@ -238,9 +238,9 @@ async function loadOriginalPdf(loadId) {
     currentPdfUrl = URL.createObjectURL(pdf);
     const safeUrl = UI.escape(currentPdfUrl);
     pdfContainer.innerHTML = `
-      <p><a href="${safeUrl}" target="_blank" rel="noopener">Ouvrir le PDF dans un nouvel onglet</a></p>
+      <p><a href="${safeUrl}" target="_blank" rel="noopener">Open the PDF in a new tab</a></p>
       <div class="ratio ratio-4x3">
-        <iframe src="${safeUrl}" title="PDF original de la version"></iframe>
+        <iframe src="${safeUrl}" title="Original PDF of the version"></iframe>
       </div>`;
   } catch (error) {
     if (loadId === latestVersionLoad) {
@@ -251,7 +251,7 @@ async function loadOriginalPdf(loadId) {
 
 async function loadVersion() {
   const loadId = ++latestVersionLoad;
-  UI.showLoading(versionDetail, "Chargement de la version…");
+  UI.showLoading(versionDetail, "Loading the version…");
   try {
     const [standard, version] = await Promise.all([
       API.getStandard(window.standardId),
@@ -273,7 +273,7 @@ versionDetail.addEventListener("click", async (event) => {
     UI.setBusy(extractButton, true);
     try {
       await API.extractStandardCriteria(window.standardId, window.versionNumber);
-      UI.showAlert("L’extraction est terminée. La sortie brute a été enregistrée.", "success");
+      UI.showAlert("The extraction is complete. The raw output has been saved.", "success");
       await loadVersion();
     } catch (error) {
       UI.showAlert(error.message);
@@ -313,7 +313,7 @@ versionDetail.addEventListener("submit", async (event) => {
 
   const cards = Array.from(form.querySelectorAll(".criterion-edit-card"));
   if (!cards.length) {
-    UI.showAlert("Ajoutez au moins un critère avant l’enregistrement.");
+    UI.showAlert("Add at least one criterion before saving.");
     return;
   }
 
@@ -340,7 +340,7 @@ versionDetail.addEventListener("submit", async (event) => {
       criteria,
     );
     UI.showAlert(
-      "Les critères validés sont enregistrés séparément de la sortie brute.",
+      "The validated criteria are saved separately from the raw output.",
       "success",
     );
     await loadVersion();

@@ -68,7 +68,7 @@ async def admin_dashboard(request: Request):
     return render_factory(
         request,
         "admin/dashboard.html",
-        "Tableau de bord",
+        "Dashboard",
         active_page="admin_dashboard",
     )
 
@@ -78,7 +78,7 @@ async def admin_standards(request: Request):
     return render_factory(
         request,
         "admin/standards.html",
-        "Normes",
+        "Standards",
         active_page="admin_standards",
     )
 
@@ -88,7 +88,7 @@ async def admin_standard_detail(request: Request, standard_id: int):
     return render_factory(
         request,
         "admin/standard_detail.html",
-        "Détail de la norme",
+        "Standard details",
         active_page="admin_standards",
         standard_id=standard_id,
     )
@@ -104,7 +104,7 @@ async def admin_standard_version_detail(
     return render_factory(
         request,
         "admin/standard_version_detail.html",
-        "Détail de la version",
+        "Version details",
         active_page="admin_standards",
         standard_id=standard_id,
         version_number=version_number,
@@ -115,10 +115,9 @@ async def admin_standard_version_detail(
 async def admin_requests(request: Request):
     return render_factory(
         request,
-        "admin/unavailable.html",
-        "Demandes",
+        "admin/requests.html",
+        "Requests",
         active_page="admin_requests",
-        section_title="Demandes",
     )
 
 
