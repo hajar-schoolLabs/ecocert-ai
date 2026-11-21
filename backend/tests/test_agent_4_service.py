@@ -1,7 +1,8 @@
 """Tests for the Agent 4 service, on the ecocert_test PostgreSQL database.
 
-The Agent 2 and Agent 3 outputs are written by hand in agent_execution,
-in the format of agents_doc.md, because those agents do not exist yet.
+The Agent 2 and Agent 3 outputs are written by hand in agent_execution, in their
+real formats (EmissionReport and Agent3VerificationOutput), so the tests need
+no PDF and no LLM.
 """
 from datetime import datetime, timezone
 
@@ -33,20 +34,25 @@ CRITERIA = {
     "additional_requirements": [],
 }
 
-EMISSIONS = {"factory_id": 1, "emissions": [
-    {"pollutant": "NOx", "value": 350, "unit": "mg/Nm3"},
-    {"pollutant": "SO2", "value": 120, "unit": "mg/Nm3"},
-    {"pollutant": "PM", "value": 40, "unit": "mg/Nm3"},
-    {"pollutant": "HCl", "value": 5, "unit": "mg/Nm3"},
-]}
+EMISSIONS = {"file": "emission_report.pdf", "kind": "emission_report", "status": "OK",
+             "factory_id": 1, "emissions": [
+                 {"pollutant": "NOx", "value": 350, "unit": "mg/Nm3"},
+                 {"pollutant": "SO2", "value": 120, "unit": "mg/Nm3"},
+                 {"pollutant": "PM", "value": 40, "unit": "mg/Nm3"},
+                 {"pollutant": "HCl", "value": 5, "unit": "mg/Nm3", "category": "additional"},
+             ]}
 
 VERIFICATION = {
     "documents": [
-        {"type": "permit", "status": "valid"},
-        {"type": "inspection_report", "status": "compliant"},
+        {"type": "permit", "status": "not_expired_on_evaluation_date",
+         "expiry_date": "2027-12-31"},
+        {"type": "inspection_report", "status": "facts_extracted", "violations": []},
+        {"type": "sensors", "status": "data_available", "sensor_coverage": [
+            {"pollutant": "NOx", "mean_value": 420, "unit": "mg/Nm3", "coverage_complete": True},
+        ]},
     ],
     "inconsistencies": [],
-    "sensor_values": {"NOx": 420},
+    "documentary_status": "documents_checked",
 }
 
 
@@ -162,8 +168,8 @@ def test_running_again_replaces_the_result(db_session, analysis):
 
     emission = (db_session.query(AgentExecution)
                 .filter_by(analysis_id=analysis.id, agent_code=AgentCode.EMISSION).one())
-    emission.output_json = {"emissions": [*EMISSIONS["emissions"][1:],
-                                          {"pollutant": "NOx", "value": 700, "unit": "mg/Nm3"}]}
+    emission.output_json = {**EMISSIONS, "emissions": [
+        *EMISSIONS["emissions"][1:], {"pollutant": "NOx", "value": 700, "unit": "mg/Nm3"}]}
     db_session.commit()
     result = execute_agent_4(db_session, analysis.id)
 
@@ -201,7 +207,7 @@ def test_missing_agent_3_is_an_error(db_session, analysis):
 def test_invalid_agent_3_output_is_an_error(db_session, analysis):
     add_output(db_session, analysis, AgentCode.EMISSION, EMISSIONS)
     add_output(db_session, analysis, AgentCode.VERIFICATION,
-               {"inconsistencies": [{"type": "x", "severity": "huge"}]})
+               {**VERIFICATION, "sensor_values": {"NOx": 420}})  # field not in Agent 3 schema
 
     with pytest.raises(Agent4Error, match="Invalid input"):
         execute_agent_4(db_session, analysis.id)
