@@ -167,10 +167,16 @@ const UI = (() => {
       </div>`;
   }
 
+  // Old French labels, kept for reference (the UI is in English):
+  // const STANDARD_STATUS = {
+  //   DRAFT: { label: "Brouillon", tone: "neutral" },
+  //   PUBLISHED: { label: "Publié", tone: "success" },
+  //   CLOSED: { label: "Clôturé", tone: "neutral" },
+  // };
   const STANDARD_STATUS = {
-    DRAFT: { label: "Brouillon", tone: "neutral" },
-    PUBLISHED: { label: "Publié", tone: "success" },
-    CLOSED: { label: "Clôturé", tone: "neutral" },
+    DRAFT: { label: "Draft", tone: "neutral" },
+    PUBLISHED: { label: "Published", tone: "success" },
+    CLOSED: { label: "Closed", tone: "neutral" },
   };
 
   const AGENT_STATUS = {
