@@ -17,7 +17,9 @@ from app.models.enums import (
     AnalysisStatus,
     ApplicationStatus,
 )
-from app.services.agent_2_service import execute_agent_2
+# from app.services.agent_2_service import execute_agent_2
+# execute_agent_2 does not exist (ImportError: the backend could not start).
+from app.services.agent_2_service import execute_agent_2_for_analysis
 from app.services.agent_3_service import execute_agent_3_for_analysis
 from app.services.agent_4_service import execute_agent_4
 from app.services.agent_5_service import execute_agent_5_for_analysis
@@ -110,7 +112,9 @@ async def run_application_pipeline(
     )
 
     try:
-        agent_2_output = execute_agent_2(db, analysis.id)
+        # agent_2_output = execute_agent_2(db, analysis.id)
+        # Agent 2 returns an EmissionReport; Agents 3 and 5 and the response use a dict.
+        agent_2_output = execute_agent_2_for_analysis(db, analysis.id).model_dump(mode="json")
 
         agent_3_output = execute_agent_3_for_analysis(
             db,
