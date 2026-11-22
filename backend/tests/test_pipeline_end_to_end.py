@@ -100,7 +100,7 @@ class FakeAgent5Client:
             "permit_status": "valid",
             "inspection_status": "compliant",
             "score": round(score),
-            "recommendation": "favorable",
+            "recommendation": "FAVORABLE",
             "decision": decision,
             "conclusion": "The factory meets the standard.",
         }
@@ -251,3 +251,19 @@ def test_the_route_refuses_when_ai_is_disabled(client, admin, login, application
                            headers=login(admin.email))
 
     assert response.status_code == 503
+
+
+def test_the_admin_detail_shows_the_latest_analysis(
+    client, admin, login, db_session, application, fake_ollama,
+):
+    url = f"/api/admin/applications/{application.id}"
+    assert client.get(url, headers=login(admin.email)).json()["latest_analysis"] is None
+
+    run(db_session, application, admin)
+    latest = client.get(url, headers=login(admin.email)).json()["latest_analysis"]
+
+    assert latest["status"] == "COMPLETED"
+    assert latest["global_score"] is not None
+    assert latest["recommendation"] in {"FAVORABLE", "CONDITIONAL", "UNFAVORABLE"}
+    assert [a["code"] for a in latest["agents"]] == ["EMISSION", "VERIFICATION", "SCORING", "REPORT"]
+    assert latest["report"]["recommendation"] == "FAVORABLE"
