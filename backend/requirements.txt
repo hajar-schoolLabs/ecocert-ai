@@ -19,6 +19,9 @@ email-validator==2.2.0
 pdfplumber==0.11.4
 pandas==2.2.3
 
+# ═══ AI ═══
+ollama==0.4.7  # LLM client of Agent 1 (criteria) and Agent 3 (permit, inspection); works with httpx 0.27
+
 # ═══ Utils ═══
 loguru==0.7.2
 python-dotenv==1.0.1
