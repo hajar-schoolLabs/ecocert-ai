@@ -20,7 +20,9 @@ pdfplumber==0.11.4
 pandas==2.2.3
 
 # ═══ AI ═══
-ollama==0.4.7  # LLM client of Agent 1 (criteria) and Agent 3 (permit, inspection); works with httpx 0.27
+# ollama==0.4.7  # LLM client of Agent 1 (criteria) and Agent 3 (permit, inspection); works with httpx 0.27
+# The AI is optional: ollama is installed by requirements-ai.txt, used by docker-compose.ai.yml.
+# Having it here too made the AI image fail (ollama 0.3.3 and 0.4.7 together).
 
 # ═══ Utils ═══
 loguru==0.7.2
