@@ -81,9 +81,16 @@ def get_application(application_id: int, db: Session = Depends(get_db)):
              "mime_type": d.mime_type, "size_bytes": d.size_bytes, "uploaded_at": d.uploaded_at}
             for d in sorted(a.documents, key=lambda d: d.id) if d.superseded_at is None
         ],
+        # "status_history": [
+        #     {"from_status": h.from_status, "to_status": h.to_status, "changed_at": h.changed_at, "reason": h.reason}
+        #     for h in a.status_history
+        # ],
+        # The admin never sees the draft: rows written before this rule (None -> DRAFT,
+        # DRAFT -> PENDING) are hidden or shown as the first submission.
         "status_history": [
-            {"from_status": h.from_status, "to_status": h.to_status, "changed_at": h.changed_at, "reason": h.reason}
-            for h in a.status_history
+            {"from_status": None if h.from_status == AS.DRAFT else h.from_status,
+             "to_status": h.to_status, "changed_at": h.changed_at, "reason": h.reason}
+            for h in a.status_history if h.to_status != AS.DRAFT
         ],
         # The last analysis (pipeline of Agents 2 to 5), shown under "Analysis" in the admin page
         "latest_analysis": _latest_analysis(a),
