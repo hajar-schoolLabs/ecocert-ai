@@ -1,5 +1,7 @@
 """Sequential orchestration for Agents 2 through 5."""
+import asyncio
 from datetime import date, datetime, timezone
+from pathlib import Path
 from typing import Any
 
 from loguru import logger
@@ -10,13 +12,16 @@ from app.models.agent_execution import AgentExecution
 from app.models.analysis import Analysis
 from app.models.analysis_document import AnalysisDocument
 from app.models.application import Application
+from app.models.application_status_history import ApplicationStatusHistory
 from app.models.document import Document
 from app.models.enums import (
     AgentCode,
     AgentStatus,
     AnalysisStatus,
     ApplicationStatus,
+    DocumentType,
 )
+from app.services.sensor_columns import detect_sensor_columns, read_csv_headers
 # from app.services.agent_2_service import execute_agent_2
 # execute_agent_2 does not exist (ImportError: the backend could not start).
 from app.services.agent_2_service import execute_agent_2_for_analysis
@@ -101,12 +106,21 @@ async def run_application_pipeline(
             )
         )
 
-    application.status = ApplicationStatus.PROCESSING
+    # application.status = ApplicationStatus.PROCESSING
+    # db.commit()
+    _change_status(db, application, ApplicationStatus.PROCESSING, triggered_by,
+                   f"Analysis {attempt_number} started")
     db.commit()
 
     plan = _build_crewai_plan()
+    # logger.info(
+    #     "Starting pipeline for application %s with coordinator %s",
+    #     application_id,
+    #     plan["coordinator"],
+    # )
+    # loguru formats with {} (not %s)
     logger.info(
-        "Starting pipeline for application %s with coordinator %s",
+        "Starting pipeline for application {} with coordinator {}",
         application_id,
         plan["coordinator"],
     )
@@ -114,16 +128,34 @@ async def run_application_pipeline(
     try:
         # agent_2_output = execute_agent_2(db, analysis.id)
         # Agent 2 returns an EmissionReport; Agents 3 and 5 and the response use a dict.
-        agent_2_output = execute_agent_2_for_analysis(db, analysis.id).model_dump(mode="json")
+        # agent_2_output = execute_agent_2_for_analysis(db, analysis.id).model_dump(mode="json")
+        # Agents 2, 3 and 4 are synchronous (PDF reading, Ollama): they run in a thread
+        # so the server can answer other requests meanwhile.
+        await asyncio.to_thread(execute_agent_2_for_analysis, db, analysis.id)
+        # The stored output (Agent 2 contract, with "file" and "kind") is what
+        # Agents 3, 4 and 5 read.
+        agent_2_output = _completed_output(db, analysis.id, AgentCode.EMISSION)
 
-        agent_3_output = execute_agent_3_for_analysis(
+        # agent_3_output = execute_agent_3_for_analysis(
+        #     db,
+        #     analysis.id,
+        #     agent_2_output,
+        #     evaluation_date=evaluation_date or date.today(),
+        # )
+        # Without the CSV columns, Agent 3 skipped the sensor comparison.
+        date_column, sensor_columns = _sensor_settings(analysis)
+        agent_3_output = await asyncio.to_thread(
+            execute_agent_3_for_analysis,
             db,
             analysis.id,
             agent_2_output,
             evaluation_date=evaluation_date or date.today(),
+            sensor_date_column=date_column,
+            sensor_columns=sensor_columns,
         )
 
-        agent_4_output = execute_agent_4(db, analysis.id)
+        # agent_4_output = execute_agent_4(db, analysis.id)
+        agent_4_output = await asyncio.to_thread(execute_agent_4, db, analysis.id)
         agent_4_dict = agent_4_output.model_dump(mode="json")
 
         agent_1_output = (
@@ -146,7 +178,9 @@ async def run_application_pipeline(
         analysis.status = AnalysisStatus.COMPLETED
         analysis.finished_at = _now()
         analysis.error_message = None
-        application.status = ApplicationStatus.ANALYSIS_COMPLETED
+        # application.status = ApplicationStatus.ANALYSIS_COMPLETED
+        _change_status(db, application, ApplicationStatus.ANALYSIS_COMPLETED, triggered_by,
+                       f"Analysis {attempt_number} completed")
         db.commit()
 
         return {
@@ -171,7 +205,54 @@ async def run_application_pipeline(
             analysis.finished_at = _now()
             analysis.error_message = str(exc)
         if application is not None:
-            application.status = ApplicationStatus.ERROR
+            # application.status = ApplicationStatus.ERROR
+            _change_status(db, application, ApplicationStatus.ERROR, triggered_by,
+                           f"Analysis {attempt_number} failed: {exc}"[:1000])
         db.commit()
-        logger.exception("Pipeline failed for application %s", application_id)
+        # logger.exception("Pipeline failed for application %s", application_id)
+        logger.exception("Pipeline failed for application {}", application_id)
         raise
+
+
+def _change_status(
+    db: Session,
+    application: Application,
+    to_status: ApplicationStatus,
+    changed_by: int,
+    reason: str,
+) -> None:
+    """Change the request status and write the change in application_status_history."""
+    db.add(
+        ApplicationStatusHistory(
+            application_id=application.id,
+            from_status=application.status,
+            to_status=to_status,
+            changed_by=changed_by,
+            reason=reason,
+        )
+    )
+    application.status = to_status
+
+
+def _completed_output(db: Session, analysis_id: int, code: AgentCode) -> dict:
+    """The output_json saved by an agent that has COMPLETED."""
+    execution = (
+        db.query(AgentExecution)
+        .filter(AgentExecution.analysis_id == analysis_id, AgentExecution.agent_code == code)
+        .first()
+    )
+    if execution is None or execution.status != AgentStatus.COMPLETED or not execution.output_json:
+        raise RuntimeError(f"{code.value} agent has no completed output for analysis {analysis_id}")
+    return execution.output_json
+
+
+def _sensor_settings(analysis: Analysis) -> tuple[str | None, list]:
+    """Date column and pollutant columns of the sensor CSV linked to the analysis."""
+    for link in analysis.document_links:
+        document = link.document
+        if document is not None and document.document_type == DocumentType.SENSORS:
+            path = Path(settings.UPLOAD_DIR) / document.storage_key
+            if not path.is_file():
+                return None, []  # Agent 3 reports the missing file itself
+            return detect_sensor_columns(read_csv_headers(path))
+    return None, []
