@@ -1,7 +1,7 @@
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class CriterionInput(BaseModel):
@@ -46,6 +46,8 @@ class CriterionReplacement(BaseModel):
 
 
 class CriterionRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     standard_version_id: int
     code: str
@@ -56,6 +58,3 @@ class CriterionRead(BaseModel):
     comparison_basis: str
     weight: Decimal | None
     is_blocking: bool | None
-
-    class Config:
-        from_attributes = True

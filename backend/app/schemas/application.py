@@ -2,25 +2,23 @@
 from datetime import datetime
 from typing import Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.enums import ApplicationStatus
 
 
 class ApplicationCreate(BaseModel):
-    standard_version_id: int = Field(..., ge=1)
+    model_config = ConfigDict(extra="forbid")
 
-    class Config:
-        extra = "forbid"
+    standard_version_id: int = Field(..., ge=1)
 
 
 class ApplicationRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     factory_id: int
     standard_version_id: int
     status: ApplicationStatus
     created_at: datetime
     submitted_at: Optional[datetime] = None
-
-    class Config:
-        from_attributes = True
