@@ -12,7 +12,8 @@ from app.core.config import settings
 from app.models.application import Application
 from app.models.criterion import Criterion
 from app.models.criterion_result import CriterionResult
-from app.models.enums import StandardStatus
+# from app.models.enums import StandardStatus
+from app.models.enums import DocumentType, StandardStatus
 from app.models.required_document import RequiredDocument
 from app.models.standard import Standard
 from app.models.standard_version import StandardVersion
@@ -377,9 +378,36 @@ def publish_version(
     v.validated_by = validated_by
     from datetime import datetime, timezone
     v.published_at = datetime.now(timezone.utc)
+    # Without required_document rows a factory could submit a request with no file,
+    # and Agent 2 would then fail. The list follows the criteria of Agent 1.
+    _add_default_required_documents(db, v)
     db.commit()
     db.refresh(v)
     return v
+
+
+def _add_default_required_documents(db: Session, v: StandardVersion) -> None:
+    """Documents a factory must upload for this version, unless they are already set.
+
+    Emission report and sensor logs are always required (Agents 2 and 3). The permit
+    is required unless Agent 1 found permit_required = false; the inspection report is
+    required only when Agent 1 found inspection_required = true (otherwise optional).
+    """
+    exists = db.query(RequiredDocument.id).filter(
+        RequiredDocument.standard_version_id == v.id
+    ).first()
+    if exists:
+        return
+    criteria = v.extracted_criteria or {}
+    rules = {
+        DocumentType.EMISSION: True,
+        DocumentType.SENSORS: True,
+        DocumentType.PERMIT: criteria.get("permit_required") is not False,
+        DocumentType.INSPECTION: criteria.get("inspection_required") is True,
+    }
+    for document_type, required in rules.items():
+        db.add(RequiredDocument(standard_version_id=v.id, document_type=document_type,
+                                is_required=required))
 
 
 def close_version(
