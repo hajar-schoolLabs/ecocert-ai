@@ -176,7 +176,8 @@ function renderAnalysis(detail) {
       ${analysis.error_message
         ? `<div class="alert status-danger border-0 py-2">${UI.escape(analysis.error_message)}</div>` : ""}
       ${renderAgents(analysis.agents)}
-      ${renderReport(analysis.report)}`;
+      ${renderReport(analysis.report)}
+      ${renderDecision(detail)}`;
   }
   return `
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
@@ -189,6 +190,90 @@ function renderAnalysis(detail) {
       Agents 2 to 5 are running. With the local model this can take several minutes:
       keep this page open.
     </p>`;
+}
+
+/* ── Decision of the administrator ──────────────────────────────────────── */
+
+const DECISION_CHOICES = [
+  ["GRANTED", "Certify"],
+  ["CONDITIONAL", "Certify with conditions"],
+  ["CORRECTIONS_REQUESTED", "Request corrections"],
+  ["REJECTED", "Reject"],
+];
+
+const takeDecision = (id, body) =>
+  request(`/api/admin/applications/${encodeURIComponent(id)}/decision`, { method: "POST", json: body });
+
+function renderDecision(detail) {
+  const analysis = detail.latest_analysis;
+  if (analysis.decision) {
+    const d = analysis.decision;
+    return `
+      <div class="border rounded p-3 bg-white mt-3">
+        <h4 class="h6">Decision</h4>
+        <div class="mb-2">${UI.badge(UI.DECISION, d.decision)}</div>
+        <p class="mb-1">${UI.escape(d.justification)}</p>
+        <p class="small text-secondary mb-0">Decided on ${UI.formatDate(d.decided_at)}
+          ${d.valid_until ? ` · valid until ${UI.formatDate(d.valid_until)}` : ""}</p>
+      </div>`;
+  }
+  if (detail.status !== "ANALYSIS_COMPLETED") return "";
+  const id = UI.escape(detail.id);
+  const options = DECISION_CHOICES.map(([value, label]) =>
+    `<option value="${value}">${label}</option>`).join("");
+  return `
+    <form class="border rounded p-3 bg-white mt-3" data-decision-form="${id}" novalidate>
+      <h4 class="h6">Your decision</h4>
+      <p class="small text-secondary">The AI only recommends. The decision is yours, and the factory will see it with your justification.</p>
+      <div class="row g-2">
+        <div class="col-md-6">
+          <label class="form-label" for="decision-${id}">Decision</label>
+          <select class="form-select" id="decision-${id}" name="decision" required>
+            <option value="">Choose…</option>${options}
+          </select>
+        </div>
+        <div class="col-md-6" data-validity>
+          <label class="form-label" for="valid-${id}">Valid until <span class="text-secondary">(optional)</span></label>
+          <input class="form-control" id="valid-${id}" name="valid_until" type="date">
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="justification-${id}">Justification</label>
+          <textarea class="form-control" id="justification-${id}" name="justification" rows="3"
+                    minlength="10" maxlength="2000" required
+                    placeholder="Why this decision; the conditions or the corrections expected"></textarea>
+        </div>
+      </div>
+      <div class="d-flex justify-content-end mt-2">
+        <button class="btn btn-primary btn-sm" type="submit">Save the decision</button>
+      </div>
+    </form>`;
+}
+
+async function submitDecision(form) {
+  const id = form.dataset.decisionForm;
+  const decision = form.elements.decision.value;
+  const justification = form.elements.justification.value.trim();
+  const validUntil = form.elements.valid_until.value;
+  form.querySelector("[data-decision-error]")?.remove();
+  const fail = (message) => form.insertAdjacentHTML("afterbegin",
+    `<div class="alert status-danger border-0 py-2" data-decision-error>${UI.escape(message)}</div>`);
+  if (!decision) return fail("Choose a decision.");
+  if (justification.length < 10) return fail("Write a justification of at least 10 characters.");
+
+  const certifying = decision === "GRANTED" || decision === "CONDITIONAL";
+  const button = form.querySelector('button[type="submit"]');
+  UI.setBusy(button, true);
+  try {
+    await takeDecision(id, {
+      decision, justification, valid_until: certifying && validUntil ? validUntil : null,
+    });
+    const cell = form.closest("td");
+    cell.innerHTML = renderDetail(await getAdminApplication(id));
+    refreshStatus(id);
+  } catch (error) {
+    UI.setBusy(button, false);
+    fail(error.message);
+  }
 }
 
 async function launchAnalysis(button) {
@@ -274,6 +359,21 @@ requestsList.addEventListener("click", async (event) => {
   } finally {
     UI.setBusy(button, false);
   }
+});
+
+requestsList.addEventListener("submit", (event) => {
+  const form = event.target.closest("[data-decision-form]");
+  if (!form) return;
+  event.preventDefault();
+  submitDecision(form);
+});
+
+// The validity date only applies to a certification
+requestsList.addEventListener("change", (event) => {
+  const select = event.target.closest('[data-decision-form] select[name="decision"]');
+  if (!select) return;
+  const certifying = select.value === "GRANTED" || select.value === "CONDITIONAL";
+  select.form.querySelector("[data-validity]").hidden = !certifying;
 });
 
 let searchTimer;
