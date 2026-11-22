@@ -319,7 +319,8 @@ function documentRow(required) {
   const uploadControl = canUpload
     ? `<label class="btn btn-outline-primary btn-sm mb-0 upload-button">
          <span>${uploaded ? "Replace" : "Upload"}</span>
-         <input class="visually-hidden" type="file" accept=".pdf,.csv" data-document-type="${type}">
+         <!-- <input class="visually-hidden" type="file" accept=".pdf,.csv" data-document-type="${type}"> -->
+         <input class="visually-hidden" type="file" accept="${type === "SENSORS" ? ".csv" : ".pdf,.csv"}" data-document-type="${type}">
        </label>`
     : "";
 
@@ -353,7 +354,11 @@ async function handleFileChosen(input) {
   errorArea.textContent = "";
   if (!file) return;
 
-  const validationError = UI.validateFile(file);
+  // const validationError = UI.validateFile(file);
+  // Sensor logs are read as a table by Agent 3: only a CSV makes sense there.
+  const validationError = UI.validateFile(file)
+    ?? (type === "SENSORS" && !file.name.toLowerCase().endsWith(".csv")
+      ? "Sensor logs must be a CSV file (one row per day: date, NOx, SO2, PM...)." : null);
   if (validationError) {
     errorArea.textContent = validationError;
     input.value = "";

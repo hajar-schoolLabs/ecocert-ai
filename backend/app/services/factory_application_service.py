@@ -414,6 +414,13 @@ def upload_document(
     filename = os.path.basename((file.filename or "").replace("\\", "/"))
     content = _read_limited(file)
     extension, mime_type = _detect_type(filename, content)
+    # Agent 3 reads the sensor logs as a table: a PDF there made the analysis fail
+    # ("'utf-8' codec can't decode byte ...").
+    if document_type == DocumentType.SENSORS and extension != "csv":
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "Sensor logs must be a CSV file (one row per day: date, NOx, SO2, PM...)",
+        )
 
     # The stored name is generated, so the user's file name never reaches the disk.
     storage_key = f"applications/{application.id}/{document_type.value}/{uuid.uuid4().hex}.{extension}"
