@@ -59,14 +59,17 @@ def test_create_draft_records_application_and_initial_history():
     assert application.standard_version_id == 9
     assert application.status == ApplicationStatus.DRAFT
     assert application.submitted_at is None
-    assert len(added_records) == 2
-    history = added_records[1]
-    assert isinstance(history, ApplicationStatusHistory)
-    assert history.application_id == application.id
-    assert history.from_status is None
-    assert history.to_status == ApplicationStatus.DRAFT
-    assert history.changed_by == 5
-    assert history.reason
+    # assert len(added_records) == 2
+    # history = added_records[1]
+    # assert isinstance(history, ApplicationStatusHistory)
+    # assert history.application_id == application.id
+    # assert history.from_status is None
+    # assert history.to_status == ApplicationStatus.DRAFT
+    # assert history.changed_by == 5
+    # assert history.reason
+    # A draft writes no history row: the history starts at submission.
+    assert len(added_records) == 1
+    assert not any(isinstance(r, ApplicationStatusHistory) for r in added_records)
     db.commit.assert_called_once_with()
     db.refresh.assert_called_once_with(application)
 
@@ -124,22 +127,35 @@ def test_create_draft_rolls_back_concurrent_unique_conflict():
         create_draft(db, user_id=5, standard_version_id=9)
 
     assert exc_info.value.status_code == 409
-    assert len(added_records) == 2
+    # assert len(added_records) == 2
+    assert len(added_records) == 1  # the application only: a draft writes no history row
     db.rollback.assert_called_once_with()
     db.refresh.assert_not_called()
 
 
-def test_create_draft_rolls_back_unexpected_history_error():
+# A draft no longer writes a history row, so this case cannot happen. Kept for reference:
+# def test_create_draft_rolls_back_unexpected_history_error():
+#     db, added_records = make_db()
+#
+#     def add_record(record):
+#         if isinstance(record, ApplicationStatusHistory):
+#             raise RuntimeError("history write failed")
+#         added_records.append(record)
+#
+#     db.add.side_effect = add_record
+#
+#     with pytest.raises(RuntimeError, match="history write failed"):
+#         create_draft(db, user_id=5, standard_version_id=9)
+#
+#     assert len(added_records) == 1
+#     db.rollback.assert_called_once_with()
+#     db.commit.assert_not_called()
+def test_create_draft_rolls_back_unexpected_error():
+    """Same check as above, with an error while writing the application."""
     db, added_records = make_db()
+    db.flush.side_effect = RuntimeError("write failed")
 
-    def add_record(record):
-        if isinstance(record, ApplicationStatusHistory):
-            raise RuntimeError("history write failed")
-        added_records.append(record)
-
-    db.add.side_effect = add_record
-
-    with pytest.raises(RuntimeError, match="history write failed"):
+    with pytest.raises(RuntimeError, match="write failed"):
         create_draft(db, user_id=5, standard_version_id=9)
 
     assert len(added_records) == 1

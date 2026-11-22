@@ -176,17 +176,25 @@ def test_draft_creation_and_concurrent_duplicate_on_isolated_postgres(
         assert saved_application.status == ApplicationStatus.DRAFT
         assert saved_application.submitted_at is None
 
-        history = (
+        # history = (
+        #     db.query(ApplicationStatusHistory)
+        #     .filter(
+        #         ApplicationStatusHistory.application_id == saved_application.id
+        #     )
+        #     .one()
+        # )
+        # assert history.from_status is None
+        # assert history.to_status == ApplicationStatus.DRAFT
+        # assert history.changed_by == active_user_id
+        # assert history.reason
+        # A draft writes no history row: the history starts at submission.
+        assert (
             db.query(ApplicationStatusHistory)
             .filter(
                 ApplicationStatusHistory.application_id == saved_application.id
             )
-            .one()
-        )
-        assert history.from_status is None
-        assert history.to_status == ApplicationStatus.DRAFT
-        assert history.changed_by == active_user_id
-        assert history.reason
+            .count()
+        ) == 0
 
         required_document = (
             db.query(RequiredDocument)
@@ -291,6 +299,13 @@ def test_draft_creation_and_concurrent_duplicate_on_isolated_postgres(
             .all()
         )
         assert len(concurrent_applications) == 1
+        # assert (
+        #     db.query(ApplicationStatusHistory)
+        #     ...
+        #     .count()
+        #     == 1
+        # )
+        # A draft writes no history row (the history starts at submission).
         assert (
             db.query(ApplicationStatusHistory)
             .filter(
@@ -298,7 +313,7 @@ def test_draft_creation_and_concurrent_duplicate_on_isolated_postgres(
                 == concurrent_applications[0].id
             )
             .count()
-            == 1
+            == 0
         )
 
 

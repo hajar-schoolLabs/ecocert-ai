@@ -135,7 +135,9 @@ def _record(db: Session, application: Application, to_status: ApplicationStatus,
     """Change the status (or keep it) and write the history row in the same transaction."""
     db.add(ApplicationStatusHistory(
         application_id=application.id,
-        from_status=application.status,
+        # from_status=application.status,
+        # A draft is not part of the history: a first submission is written None -> PENDING.
+        from_status=None if application.status == ApplicationStatus.DRAFT else application.status,
         to_status=to_status,
         changed_by=user_id,
         reason=reason,
@@ -546,13 +548,26 @@ def get_history(db: Session, factory: Factory, application_id: int) -> List[dict
         .order_by(ApplicationStatusHistory.changed_at, ApplicationStatusHistory.id)
         .all()
     )
+    # return [
+    #     {
+    #         "from_status": row.from_status,
+    #         "to_status": row.to_status,
+    #         "changed_at": row.changed_at,
+    #         "reason": row.reason,
+    #         "by_you": row.changed_by == factory.user_id,
+    #     }
+    #     for row in rows
+    # ]
+    # A draft is not part of the history: older rows that mention it are hidden
+    # (None -> DRAFT) or shown as the first submission (DRAFT -> PENDING becomes None -> PENDING).
     return [
         {
-            "from_status": row.from_status,
+            "from_status": None if row.from_status == ApplicationStatus.DRAFT else row.from_status,
             "to_status": row.to_status,
             "changed_at": row.changed_at,
             "reason": row.reason,
             "by_you": row.changed_by == factory.user_id,
         }
         for row in rows
+        if row.to_status != ApplicationStatus.DRAFT
     ]

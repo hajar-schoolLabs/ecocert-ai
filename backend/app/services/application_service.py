@@ -4,7 +4,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.application import Application
-from app.models.application_status_history import ApplicationStatusHistory
+# from app.models.application_status_history import ApplicationStatusHistory  # unused: a draft writes no history row
 from app.models.enums import ApplicationStatus, StandardStatus
 from app.models.factory import Factory
 from app.models.standard_version import StandardVersion
@@ -80,15 +80,17 @@ def create_draft(
     try:
         db.add(application)
         db.flush()
-        db.add(
-            ApplicationStatusHistory(
-                application_id=application.id,
-                from_status=None,
-                to_status=ApplicationStatus.DRAFT,
-                changed_by=user_id,
-                reason="Draft created",
-            )
-        )
+        # A draft is private to the factory and is not part of the history:
+        # the history starts when the request is submitted (None -> PENDING).
+        # db.add(
+        #     ApplicationStatusHistory(
+        #         application_id=application.id,
+        #         from_status=None,
+        #         to_status=ApplicationStatus.DRAFT,
+        #         changed_by=user_id,
+        #         reason="Draft created",
+        #     )
+        # )
         db.commit()
     except IntegrityError as exc:
         db.rollback()
