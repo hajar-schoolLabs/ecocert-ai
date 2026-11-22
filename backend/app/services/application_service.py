@@ -108,65 +108,67 @@ def create_draft(
     return application
 
 
-def list_applications(
-    db: Session,
-    user_id: int,
-    skip: int = 0,
-    limit: int = 20,
-) -> list[Application]:
-    """List the authenticated factory's applications, newest first."""
-    factory = (
-        db.query(Factory)
-        .filter(Factory.user_id == user_id)
-        .first()
-    )
-    if not factory:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="No factory profile is associated with this user",
-        )
-
-    return (
-        db.query(Application)
-        .filter(Application.factory_id == factory.id)
-        .order_by(Application.created_at.desc(), Application.id.desc())
-        .offset(skip)
-        .limit(limit)
-        .all()
-    )
-
-
-def get_application(
-    db: Session,
-    user_id: int,
-    application_id: int,
-) -> Application:
-    """Get one application belonging to the authenticated factory."""
-    factory = (
-        db.query(Factory)
-        .filter(Factory.user_id == user_id)
-        .first()
-    )
-    if not factory:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="No factory profile is associated with this user",
-        )
-
-    application = (
-        db.query(Application)
-        .filter(
-            Application.id == application_id,
-            Application.factory_id == factory.id,
-        )
-        .first()
-    )
-    if not application:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Application {application_id} not found",
-        )
-    return application
+# list_applications and get_application served only /api/demandes, now unplugged:
+# /api/applications uses factory_application_service.list_applications and get_detail.
+# def list_applications(
+#     db: Session,
+#     user_id: int,
+#     skip: int = 0,
+#     limit: int = 20,
+# ) -> list[Application]:
+#     """List the authenticated factory's applications, newest first."""
+#     factory = (
+#         db.query(Factory)
+#         .filter(Factory.user_id == user_id)
+#         .first()
+#     )
+#     if not factory:
+#         raise HTTPException(
+#             status_code=status.HTTP_403_FORBIDDEN,
+#             detail="No factory profile is associated with this user",
+#         )
+#
+#     return (
+#         db.query(Application)
+#         .filter(Application.factory_id == factory.id)
+#         .order_by(Application.created_at.desc(), Application.id.desc())
+#         .offset(skip)
+#         .limit(limit)
+#         .all()
+#     )
+#
+#
+# def get_application(
+#     db: Session,
+#     user_id: int,
+#     application_id: int,
+# ) -> Application:
+#     """Get one application belonging to the authenticated factory."""
+#     factory = (
+#         db.query(Factory)
+#         .filter(Factory.user_id == user_id)
+#         .first()
+#     )
+#     if not factory:
+#         raise HTTPException(
+#             status_code=status.HTTP_403_FORBIDDEN,
+#             detail="No factory profile is associated with this user",
+#         )
+#
+#     application = (
+#         db.query(Application)
+#         .filter(
+#             Application.id == application_id,
+#             Application.factory_id == factory.id,
+#         )
+#         .first()
+#     )
+#     if not application:
+#         raise HTTPException(
+#             status_code=status.HTTP_404_NOT_FOUND,
+#             detail=f"Application {application_id} not found",
+#         )
+#     return application
 
 
 def _is_active_application_conflict(error: IntegrityError) -> bool:
