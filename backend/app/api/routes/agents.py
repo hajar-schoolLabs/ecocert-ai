@@ -64,3 +64,102 @@ def extract_criteria(
         raise HTTPException(503, f"AI service unavailable: {e}")
     except Exception as e:
         raise HTTPException(500, "Agent 1 failed") from e
+
+
+@router.post("/analyses/{analysis_id}/extract-emissions")
+def extract_emissions(
+    analysis_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_admin),
+):
+    """
+    Trigger Agent 2 to extract declared emissions from the uploaded emission document.
+    Result is stored in AgentExecution(agent_code=EMISSION).
+    """
+    try:
+        from app.services import agent_2_service
+
+        report = agent_2_service.execute_agent_2_for_analysis(db, analysis_id)
+        return {
+            "status": "success",
+            "message": "Agent 2 completed. Emissions extracted.",
+            "analysis_id": analysis_id,
+            "report": report.model_dump(mode="json"),
+        }
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except FileNotFoundError as e:
+        raise HTTPException(404, str(e))
+    except RuntimeError as e:
+        raise HTTPException(409, str(e))
+    except Exception as e:
+        raise HTTPException(500, f"Agent 2 failed: {e}") from e
+
+# agent 3 route
+@router.post("/analyses/{analysis_id}/verify")
+def verify_analysis(
+    analysis_id: int,
+    evaluation_date: str,
+    sensor_date_column: str | None = None,
+    sensor_columns: list[dict] | None = None,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_admin),
+):
+    """Trigger Agent 3 (verification) for an analysis.
+    `evaluation_date` must be an ISO date string.
+    Optional sensor configuration can be supplied.
+    """
+    from app.services import agent_3_service, agent_2_service
+    from datetime import datetime
+    from app.models import agent_execution, enums
+
+    # Retrieve Agent 2 output (emissions) from DB
+    emission_exec = (
+        db.query(agent_execution.AgentExecution)
+        .filter(
+            agent_execution.AgentExecution.analysis_id == analysis_id,
+            agent_execution.AgentExecution.agent_code == enums.AgentCode.EMISSION,
+        )
+        .first()
+    )
+    if emission_exec is None or emission_exec.status != enums.AgentStatus.COMPLETED:
+        raise HTTPException(400, "Emission data not ready for verification")
+    agent_2_output = emission_exec.output_json
+
+    try:
+        result = agent_3_service.execute_agent_3_for_analysis(
+            db,
+            analysis_id,
+            agent_2_output,
+            evaluation_date=datetime.fromisoformat(evaluation_date).date(),
+            sensor_date_column=sensor_date_column,
+            sensor_columns=sensor_columns or (),
+        )
+        return {
+            "status": "success",
+            "message": "Agent 3 completed. Verification stored.",
+            "analysis_id": analysis_id,
+            "verification": result.model_dump(mode="json"),
+        }
+    except Exception as e:
+        raise HTTPException(500, f"Agent 3 failed: {e}") from e
+
+#agent 4 route
+@router.post("/analyses/{analysis_id}/score")
+def score_analysis(
+    analysis_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_admin),
+):
+    """Run Agent 4 (scoring) for an analysis and store the result."""
+    from app.services import agent_4_service
+    try:
+        result = agent_4_service.execute_agent_4(db, analysis_id)
+        return {
+            "status": "success",
+            "message": "Agent 4 completed. Score stored.",
+            "analysis_id": analysis_id,
+            "scoring": result.model_dump(mode="json"),
+        }
+    except Exception as e:
+        raise HTTPException(500, f"Agent 4 failed: {e}") from e
