@@ -18,6 +18,48 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
+def _column_names(bind, table_name: str) -> set[str]:
+    return {
+        column["name"]
+        for column in sa.inspect(bind).get_columns(table_name)
+    }
+
+
+def _constraint_names(bind, table_name: str) -> set[str]:
+    inspector = sa.inspect(bind)
+    names = {
+        constraint["name"]
+        for constraint in inspector.get_check_constraints(table_name)
+        if constraint.get("name")
+    }
+    names.update(
+        constraint["name"]
+        for constraint in inspector.get_unique_constraints(table_name)
+        if constraint.get("name")
+    )
+    return names
+
+
+def _index_names(bind, table_name: str) -> set[str]:
+    return {
+        index["name"]
+        for index in sa.inspect(bind).get_indexes(table_name)
+        if index.get("name")
+    }
+
+
+def _enum_labels(bind, enum_name: str) -> set[str]:
+    rows = bind.execute(
+        sa.text(
+            "SELECT enumlabel FROM pg_enum "
+            "JOIN pg_type ON pg_enum.enumtypid = pg_type.oid "
+            "WHERE pg_type.typname = :enum_name"
+        ),
+        {"enum_name": enum_name},
+    ).fetchall()
+    return {row[0] for row in rows}
+
+
 def upgrade() -> None:
     # 1. Ajouter les statuts PostgreSQL.
     # Les nouvelles valeurs doivent être validées avant leur utilisation.
@@ -42,32 +84,40 @@ def upgrade() -> None:
         )
 
     # Harmoniser le nom du refus, sans perdre les décisions existantes.
-    op.execute(
-        "ALTER TYPE decision_status "
-        "RENAME VALUE 'REFUSED' TO 'REJECTED'"
-    )
+    bind = op.get_bind()
+    if "REFUSED" in _enum_labels(bind, "decision_status"):
+        op.execute(
+            "ALTER TYPE decision_status "
+            "RENAME VALUE 'REFUSED' TO 'REJECTED'"
+        )
 
     # 2. Distinguer création et soumission d'une demande.
-    op.add_column(
-        "application",
-        sa.Column(
+    bind = op.get_bind()
+    if "created_at" not in _column_names(bind, "application"):
+        op.add_column(
+            "application",
+            sa.Column(
+                "created_at",
+                sa.DateTime(timezone=True),
+                nullable=True,
+            ),
+        )
+        op.execute(
+            "UPDATE application SET created_at = COALESCE(submitted_at, updated_at, now())"
+        )
+        op.alter_column(
+            "application",
             "created_at",
-            sa.DateTime(timezone=True),
-            nullable=True,
-        ),
-    )
-
-    # Pour les anciennes demandes, utiliser la date connue de soumission.
-    op.execute(
-        "UPDATE application SET created_at = submitted_at"
-    )
-
-    op.alter_column(
-        "application",
-        "created_at",
-        nullable=False,
-        server_default=sa.text("now()"),
-    )
+            nullable=False,
+            server_default=sa.text("now()"),
+        )
+    else:
+        op.alter_column(
+            "application",
+            "created_at",
+            nullable=False,
+            server_default=sa.text("now()"),
+        )
 
     op.alter_column(
         "application",
@@ -99,90 +149,114 @@ def upgrade() -> None:
         """
     )
 
-    op.create_check_constraint(
-        "ck_application_submission_state",
-        "application",
-        "(status = 'DRAFT') = (submitted_at IS NULL)",
-    )
+    bind = op.get_bind()
+    if "ck_application_submission_state" not in _constraint_names(bind, "application"):
+        op.create_check_constraint(
+            "ck_application_submission_state",
+            "application",
+            "(status = 'DRAFT') = (submitted_at IS NULL)",
+        )
 
     # Une seule demande active pour une usine et une version.
-    op.create_index(
-        "uq_application_active_factory_version",
-        "application",
-        ["factory_id", "standard_version_id"],
-        unique=True,
-        postgresql_where=sa.text(
-            "status IN ("
-            "'DRAFT', 'PENDING', 'PROCESSING', "
-            "'ANALYSIS_COMPLETED', 'ERROR', 'NEEDS_REVISION'"
-            ")"
-        ),
-    )
+    bind = op.get_bind()
+    if "uq_application_active_factory_version" not in _index_names(bind, "application"):
+        op.create_index(
+            "uq_application_active_factory_version",
+            "application",
+            ["factory_id", "standard_version_id"],
+            unique=True,
+            postgresql_where=sa.text(
+                "status IN ("
+                "'DRAFT', 'PENDING', 'PROCESSING', "
+                "'ANALYSIS_COMPLETED', 'ERROR', 'NEEDS_REVISION'"
+                ")"
+            ),
+        )
 
     # 3. Conserver les versions des documents.
-    op.add_column(
-        "document",
-        sa.Column(
-            "superseded_at",
-            sa.DateTime(timezone=True),
-            nullable=True,
-        ),
-    )
+    bind = op.get_bind()
+    document_columns = _column_names(bind, "document")
+    if "superseded_at" not in document_columns:
+        op.add_column(
+            "document",
+            sa.Column(
+                "superseded_at",
+                sa.DateTime(timezone=True),
+                nullable=True,
+            ),
+        )
+    if "requested_by_decision_id" not in document_columns:
+        op.add_column(
+            "document",
+            sa.Column(
+                "requested_by_decision_id",
+                sa.Integer(),
+                nullable=True,
+            ),
+        )
 
-    op.add_column(
-        "document",
-        sa.Column(
-            "requested_by_decision_id",
-            sa.Integer(),
-            nullable=True,
-        ),
-    )
+    document_foreign_keys = {
+        fk["name"]
+        for fk in sa.inspect(bind).get_foreign_keys("document")
+        if fk.get("name")
+    }
+    if "fk_document_requested_by_decision" not in document_foreign_keys:
+        op.create_foreign_key(
+            "fk_document_requested_by_decision",
+            "document",
+            "decision",
+            ["requested_by_decision_id"],
+            ["id"],
+            ondelete="RESTRICT",
+        )
 
-    op.create_foreign_key(
-        "fk_document_requested_by_decision",
-        "document",
-        "decision",
-        ["requested_by_decision_id"],
-        ["id"],
-        ondelete="RESTRICT",
-    )
-
-    op.create_index(
-        "ix_document_requested_by_decision_id",
-        "document",
-        ["requested_by_decision_id"],
-    )
-
-    op.create_index(
-        "uq_document_active_application_type",
-        "document",
-        ["application_id", "document_type"],
-        unique=True,
-        postgresql_where=sa.text("superseded_at IS NULL"),
-    )
+    bind = op.get_bind()
+    document_indexes = _index_names(bind, "document")
+    if "ix_document_requested_by_decision_id" not in document_indexes:
+        op.create_index(
+            "ix_document_requested_by_decision_id",
+            "document",
+            ["requested_by_decision_id"],
+        )
+    if "uq_document_active_application_type" not in document_indexes:
+        op.create_index(
+            "uq_document_active_application_type",
+            "document",
+            ["application_id", "document_type"],
+            unique=True,
+            postgresql_where=sa.text("superseded_at IS NULL"),
+        )
 
     # 4. Relier chaque analyse aux documents réellement utilisés.
-    op.create_table(
-        "analysis_document",
-        sa.Column(
-            "analysis_id",
-            sa.Integer(),
-            sa.ForeignKey("analysis.id", ondelete="RESTRICT"),
-            primary_key=True,
-        ),
-        sa.Column(
-            "document_id",
-            sa.Integer(),
-            sa.ForeignKey("document.id", ondelete="RESTRICT"),
-            primary_key=True,
-        ),
-    )
+    bind = op.get_bind()
+    inspector = sa.inspect(bind)
+    if not inspector.has_table("analysis_document"):
+        op.create_table(
+            "analysis_document",
+            sa.Column(
+                "analysis_id",
+                sa.Integer(),
+                sa.ForeignKey("analysis.id", ondelete="RESTRICT"),
+                primary_key=True,
+            ),
+            sa.Column(
+                "document_id",
+                sa.Integer(),
+                sa.ForeignKey("document.id", ondelete="RESTRICT"),
+                primary_key=True,
+            ),
+        )
 
-    op.create_index(
-        "ix_analysis_document_document_id",
-        "analysis_document",
-        ["document_id"],
-    )
+    analysis_document_indexes = {
+        index["name"]
+        for index in inspector.get_indexes("analysis_document")
+    }
+    if "ix_analysis_document_document_id" not in analysis_document_indexes:
+        op.create_index(
+            "ix_analysis_document_document_id",
+            "analysis_document",
+            ["document_id"],
+        )
 
     # 5. Conserver l'historique des changements de statut.
     # Réutiliser l'enum existant au lieu de le créer une seconde fois.
@@ -191,53 +265,58 @@ def upgrade() -> None:
         create_type=False,
     )
 
-    op.create_table(
-        "application_status_history",
-        sa.Column(
-            "id",
-            sa.Integer(),
-            primary_key=True,
-        ),
-        sa.Column(
-            "application_id",
-            sa.Integer(),
-            sa.ForeignKey("application.id", ondelete="RESTRICT"),
-            nullable=False,
-        ),
-        sa.Column(
-            "from_status",
-            application_status,
-            nullable=True,
-        ),
-        sa.Column(
-            "to_status",
-            application_status,
-            nullable=False,
-        ),
-        sa.Column(
-            "changed_by",
-            sa.Integer(),
-            sa.ForeignKey("users.id", ondelete="RESTRICT"),
-            nullable=False,
-        ),
-        sa.Column(
-            "changed_at",
-            sa.DateTime(timezone=True),
-            nullable=False,
-            server_default=sa.text("now()"),
-        ),
-        sa.Column(
-            "reason",
-            sa.Text(),
-            nullable=False,
-        ),
-    )
+    bind = op.get_bind()
+    if not sa.inspect(bind).has_table("application_status_history"):
+        op.create_table(
+            "application_status_history",
+            sa.Column(
+                "id",
+                sa.Integer(),
+                primary_key=True,
+            ),
+            sa.Column(
+                "application_id",
+                sa.Integer(),
+                sa.ForeignKey("application.id", ondelete="RESTRICT"),
+                nullable=False,
+            ),
+            sa.Column(
+                "from_status",
+                application_status,
+                nullable=True,
+            ),
+            sa.Column(
+                "to_status",
+                application_status,
+                nullable=False,
+            ),
+            sa.Column(
+                "changed_by",
+                sa.Integer(),
+                sa.ForeignKey("users.id", ondelete="RESTRICT"),
+                nullable=False,
+            ),
+            sa.Column(
+                "changed_at",
+                sa.DateTime(timezone=True),
+                nullable=False,
+                server_default=sa.text("now()"),
+            ),
+            sa.Column(
+                "reason",
+                sa.Text(),
+                nullable=False,
+            ),
+        )
 
-    op.create_index(
-        "ix_application_status_history_application_id",
-        "application_status_history",
-        ["application_id"],
-    )
+    bind = op.get_bind()
+    history_indexes = _index_names(bind, "application_status_history")
+    if "ix_application_status_history_application_id" not in history_indexes:
+        op.create_index(
+            "ix_application_status_history_application_id",
+            "application_status_history",
+            ["application_id"],
+        )
 
     # 6. Autoriser plusieurs décisions par demande.
     # Retrouver le nom réel de la contrainte dans PostgreSQL.

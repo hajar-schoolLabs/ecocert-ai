@@ -7,7 +7,6 @@ Uses Mistral 7B via Ollama with temperature 0.3 (slightly higher for natural lan
 import json
 from pathlib import Path
 
-import ollama
 from loguru import logger
 
 from app.core.config import settings
@@ -19,6 +18,12 @@ PROMPT_PATH = Path(__file__).parent / "prompts" / "agent_5_report.txt"
 def _load_prompt() -> str:
     with open(PROMPT_PATH, "r", encoding="utf-8") as f:
         return f.read()
+
+
+def _get_ollama_client():
+    import ollama
+
+    return ollama.Client(host=settings.OLLAMA_HOST)
 
 
 async def run_agent_5(
@@ -43,6 +48,16 @@ async def run_agent_5(
         ValueError: If LLM returns invalid JSON or fails schema validation
         RuntimeError: If Ollama is not reachable
     """
+    inputs = {
+        "agent_1": agent_1_output,
+        "agent_2": agent_2_output,
+        "agent_3": agent_3_output,
+        "agent_4": agent_4_output,
+    }
+    empty_inputs = [name for name, value in inputs.items() if not value]
+    if empty_inputs:
+        raise ValueError(f"Agent outputs cannot be empty: {', '.join(empty_inputs)}")
+
     prompt_template = _load_prompt()
     prompt = prompt_template.replace(
         "{agent_1_output}", json.dumps(agent_1_output, ensure_ascii=False)
@@ -59,7 +74,8 @@ async def run_agent_5(
     logger.info(f"   Decision from Agent 4: {agent_4_output.get('decision')}")
 
     try:
-        response = ollama.chat(
+        client = _get_ollama_client()
+        response = client.chat(
             model=settings.OLLAMA_MODEL,
             messages=[{"role": "user", "content": prompt}],
             format="json",
@@ -90,6 +106,17 @@ async def run_agent_5(
         logger.error(f"❌ Pydantic validation failed: {e}")
         logger.error(f"Parsed content: {parsed}")
         raise ValueError(f"Schema validation failed: {e}")
+
+    expected_score = agent_4_output.get("overall_score")
+    if report.score != expected_score:
+        raise ValueError(
+            f"Agent 5 score {report.score} does not match Agent 4 score {expected_score}"
+        )
+    expected_decision = agent_4_output.get("decision")
+    if report.decision != expected_decision:
+        raise ValueError(
+            "Agent 5 decision does not match Agent 4 decision"
+        )
 
     logger.info(f"✅ Agent 5 success - report generated")
     logger.info(f"   Recommendation: {report.recommendation}")

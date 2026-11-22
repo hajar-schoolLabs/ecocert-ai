@@ -1,5 +1,6 @@
 """Pydantic schema for Agent 5 output - report validation."""
-from typing import List, Optional
+from typing import List, Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -18,17 +19,17 @@ class ReportResult(BaseModel):
     inconsistencies: List[str] = Field(
         default_factory=list, description="Detected inconsistencies (empty if none)"
     )
-    permit_status: str = Field(
+    permit_status: Literal["valid", "expired", "missing"] = Field(
         ..., description="'valid', 'expired', or 'missing'"
     )
-    inspection_status: str = Field(
+    inspection_status: Literal["compliant", "non_compliant", "needs_review"] = Field(
         ..., description="'compliant', 'non_compliant', or 'needs_review'"
     )
     score: int = Field(..., ge=0, le=100, description="Score 0-100 from Agent 4")
-    recommendation: str = Field(
+    recommendation: Literal["favorable", "conditionnelle", "defavorable"] = Field(
         ..., description="'favorable', 'conditionnelle', or 'defavorable'"
     )
-    decision: str = Field(
+    decision: Literal["Certified", "Conditional", "Rejected"] = Field(
         ..., description="'Certified', 'Conditional', or 'Rejected'"
     )
     conclusion: str = Field(
@@ -36,5 +37,5 @@ class ReportResult(BaseModel):
     )
 
     def to_db_format(self) -> dict:
-        """Convert to format stored in analysis.rapport (JSONB)."""
+        """Convert to the JSON object stored in the analysis report field."""
         return self.model_dump()
