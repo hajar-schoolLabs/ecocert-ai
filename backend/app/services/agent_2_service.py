@@ -7,11 +7,12 @@ from sqlalchemy.orm import Session
 
 from app.agents.agent_2_emission import extract_emission_report
 from app.agents.output_schemas.agent_2_schema import EmissionReport
-from app.core.config import settings
+# from app.core.config import settings  # unused since the storage path is in app/core/storage.py
 from app.models.agent_execution import AgentExecution
 from app.models.analysis import Analysis
 from app.models.document import Document
 from app.models.enums import AgentCode, AgentStatus, DocumentType
+from app.core.storage import resolve_storage_path
 
 AGENT_2_MODEL = "rule-based-extractor"
 AGENT_2_PROMPT_VERSION = "agent_2_v1"
@@ -149,16 +150,22 @@ def _is_emission_type(doc_type: DocumentType | str) -> bool:
     return str(doc_type).upper() == DocumentType.EMISSION.value
 
 
-def _resolve_storage_path(storage_key: str) -> Path:
-    if not storage_key or not storage_key.strip():
-        raise ValueError("Document storage key must not be empty")
+# Old copy, kept for reference (now app/core/storage.resolve_storage_path):
+# def _resolve_storage_path(storage_key: str) -> Path:
+#     if not storage_key or not storage_key.strip():
+#         raise ValueError("Document storage key must not be empty")
+#
+#     storage_root = Path(settings.UPLOAD_DIR).resolve()
+#     path = (storage_root / storage_key).resolve()
+#     try:
+#         path.relative_to(storage_root)
+#     except ValueError as exc:
+#         raise ValueError("Document storage key resolves outside the upload directory") from exc
+#     if path == storage_root:
+#         raise ValueError("Document storage key must identify a file")
+#     return path
 
-    storage_root = Path(settings.UPLOAD_DIR).resolve()
-    path = (storage_root / storage_key).resolve()
-    try:
-        path.relative_to(storage_root)
-    except ValueError as exc:
-        raise ValueError("Document storage key resolves outside the upload directory") from exc
-    if path == storage_root:
-        raise ValueError("Document storage key must identify a file")
-    return path
+
+def _resolve_storage_path(storage_key: str) -> Path:
+    """Path of a stored file: the shared, strictest check of the backend."""
+    return resolve_storage_path(storage_key)
