@@ -1,7 +1,7 @@
 """Routes PUBLIQUES (sans connexion) pour le site public.
 
 Montage dans main.py :
-    from app.api.routes import auth, standards, demandes, agents, public
+    from app.api.routes import auth, standards, applications, agents, public
     app.include_router(public.router, prefix="/api/public", tags=["Public"])
 
   GET /api/public/standards                         normes ayant au moins une version PUBLISHED
