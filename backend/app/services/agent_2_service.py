@@ -82,7 +82,14 @@ def execute_agent_2_for_analysis(
         )
         report = extract_emission_report(file_path, factory_id=factory.id)
 
-        execution.output_json = report.model_dump(mode="json")
+        # execution.output_json = report.model_dump(mode="json")
+        # Agent 3 reads this row with the Agent 2 contract (Agent2Output), which needs
+        # "file" and "kind", the same keys as app/agents/run_agent2.run().
+        execution.output_json = {
+            "file": getattr(emission_doc, "original_filename", None) or file_path.name,
+            "kind": "emission_report",
+            **report.model_dump(mode="json"),
+        }
         execution.status = AgentStatus.COMPLETED
         execution.finished_at = datetime.now(timezone.utc)
         db.commit()
