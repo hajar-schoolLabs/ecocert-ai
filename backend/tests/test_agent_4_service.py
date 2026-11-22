@@ -215,6 +215,42 @@ def test_invalid_agent_3_output_is_an_error(db_session, analysis):
     assert scoring_row(db_session, analysis).status == AgentStatus.ERROR
 
 
+def test_unexpected_scoring_error_sets_the_row_to_error(db_session, analysis, monkeypatch):
+    add_output(db_session, analysis, AgentCode.EMISSION, EMISSIONS)
+    add_output(db_session, analysis, AgentCode.VERIFICATION, VERIFICATION)
+
+    def crash(*args, **kwargs):
+        raise RuntimeError("bug in the scoring")
+    monkeypatch.setattr("app.services.agent_4_service.run_agent_4", crash)
+
+    with pytest.raises(Agent4Error, match="failed unexpectedly"):
+        execute_agent_4(db_session, analysis.id)
+
+    execution = scoring_row(db_session, analysis)
+    assert execution.status == AgentStatus.ERROR  # not left in PROCESSING
+    assert "bug in the scoring" in execution.error_message
+    assert execution.finished_at is not None
+
+
+def test_save_error_keeps_nothing_and_sets_the_row_to_error(db_session, analysis, monkeypatch):
+    add_output(db_session, analysis, AgentCode.EMISSION, EMISSIONS)
+    add_output(db_session, analysis, AgentCode.VERIFICATION, VERIFICATION)
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("database is down")
+    monkeypatch.setattr("app.services.agent_4_service._save_criterion_results", fail)
+
+    with pytest.raises(Agent4Error, match="could not save"):
+        execute_agent_4(db_session, analysis.id)
+
+    execution = scoring_row(db_session, analysis)
+    assert execution.status == AgentStatus.ERROR
+    assert execution.output_json is None
+    db_session.refresh(analysis)
+    assert analysis.global_score is None
+    assert analysis.recommendation is None
+
+
 def test_standard_without_extracted_criteria_is_an_error(db_session, analysis):
     analysis.application.standard_version.extracted_criteria = None
     db_session.commit()

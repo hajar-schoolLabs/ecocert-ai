@@ -91,6 +91,17 @@ def _save_criterion_results(db: Session, analysis: Analysis, result: ScoringResu
     return saved
 
 
+def _mark_error(db: Session, execution: AgentExecution, analysis_id: int, message: str) -> None:
+    """Undo the unsaved changes and set the SCORING row to ERROR with the reason."""
+    db.rollback()
+    execution.status = AgentStatus.ERROR
+    execution.output_json = None
+    execution.error_message = message
+    execution.finished_at = _now()
+    db.commit()
+    logger.error(f"Agent 4 failed for analysis {analysis_id}: {message}")
+
+
 def execute_agent_4(db: Session, analysis_id: int) -> ScoringResult:
     """
     Run Agent 4 on one analysis and save the result.
@@ -101,8 +112,9 @@ def execute_agent_4(db: Session, analysis_id: int) -> ScoringResult:
     Raises:
         ValueError: the analysis does not exist
         Agent4Error: the analysis cannot be scored (missing inputs, invalid output,
-                     analysis already completed). The SCORING row is set to ERROR
-                     with the reason, except when the analysis is already completed.
+                     unexpected error, result not saved, analysis already completed).
+                     The SCORING row is set to ERROR with the reason, except when
+                     the analysis is already completed.
     """
     analysis = db.get(Analysis, analysis_id)
     if analysis is None:
@@ -132,23 +144,41 @@ def execute_agent_4(db: Session, analysis_id: int) -> ScoringResult:
         result = run_agent_4(version.extracted_criteria, emissions, verification,
                              version.scoring_rules)
     except (Agent4Error, ValidationError) as error:
-        db.rollback()
-        execution.status = AgentStatus.ERROR
-        execution.error_message = str(error)
-        execution.finished_at = _now()
-        db.commit()
-        logger.error(f"Agent 4 failed for analysis {analysis_id}: {error}")
+        # db.rollback()
+        # execution.status = AgentStatus.ERROR
+        # execution.error_message = str(error)
+        # execution.finished_at = _now()
+        # db.commit()
+        # logger.error(f"Agent 4 failed for analysis {analysis_id}: {error}")
+        _mark_error(db, execution, analysis_id, str(error))
         if isinstance(error, Agent4Error):
             raise
         raise Agent4Error(f"Invalid input for Agent 4: {error}") from error
+    except Exception as error:
+        # Any other error (a bug, a bad value...) must not leave the row in PROCESSING
+        _mark_error(db, execution, analysis_id, f"Unexpected error: {error!r}")
+        raise Agent4Error(f"Agent 4 failed unexpectedly: {error!r}") from error
 
-    execution.status = AgentStatus.COMPLETED
-    execution.output_json = result.model_dump(mode="json")
-    execution.finished_at = _now()
-    analysis.global_score = result.overall_score
-    analysis.recommendation = Recommendation(result.recommendation)
-    saved = _save_criterion_results(db, analysis, result)
-    db.commit()
+    # execution.status = AgentStatus.COMPLETED
+    # execution.output_json = result.model_dump(mode="json")
+    # execution.finished_at = _now()
+    # analysis.global_score = result.overall_score
+    # analysis.recommendation = Recommendation(result.recommendation)
+    # saved = _save_criterion_results(db, analysis, result)
+    # db.commit()
+    try:
+        execution.status = AgentStatus.COMPLETED
+        execution.output_json = result.model_dump(mode="json")
+        execution.finished_at = _now()
+        analysis.global_score = result.overall_score
+        analysis.recommendation = Recommendation(result.recommendation)
+        saved = _save_criterion_results(db, analysis, result)
+        db.commit()
+    except Exception as error:
+        # Saving failed (database error...): nothing of the result is kept,
+        # and the SCORING row says why instead of staying in PROCESSING
+        _mark_error(db, execution, analysis_id, f"Could not save the result: {error!r}")
+        raise Agent4Error(f"Agent 4 could not save the result: {error!r}") from error
 
     logger.info(
         f"Agent 4 scored analysis {analysis_id}: {result.overall_score} "
