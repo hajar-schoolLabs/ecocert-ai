@@ -254,5 +254,11 @@ def _sensor_settings(analysis: Analysis) -> tuple[str | None, list]:
             path = Path(settings.UPLOAD_DIR) / document.storage_key
             if not path.is_file():
                 return None, []  # Agent 3 reports the missing file itself
+            # A PDF uploaded as sensor logs made Agent 3 fail with a raw decoding error
+            if path.suffix.lower() != ".csv" or document.mime_type == "application/pdf":
+                raise ValueError(
+                    f"The sensor logs file ({document.original_filename}) is not a CSV file. "
+                    "The factory must upload a CSV with one row per day (date, NOx, SO2, PM...)."
+                )
             return detect_sensor_columns(read_csv_headers(path))
     return None, []

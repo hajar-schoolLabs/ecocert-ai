@@ -267,3 +267,19 @@ def test_the_admin_detail_shows_the_latest_analysis(
     assert latest["recommendation"] in {"FAVORABLE", "CONDITIONAL", "UNFAVORABLE"}
     assert [a["code"] for a in latest["agents"]] == ["EMISSION", "VERIFICATION", "SCORING", "REPORT"]
     assert latest["report"]["recommendation"] == "FAVORABLE"
+
+
+def test_a_pdf_as_sensor_logs_gives_a_clear_error(db_session, admin, application, storage, fake_ollama):
+    """An old request with a PDF in the sensor slot stops with a sentence the admin understands."""
+    sensors = next(d for d in application.documents if d.document_type == DocumentType.SENSORS)
+    pdf_key = f"applications/{application.id}/sensors.pdf"
+    shutil.copyfile(FIXTURES / "atlas_cement_permit.pdf", storage / pdf_key)
+    sensors.storage_key, sensors.mime_type, sensors.original_filename = pdf_key, "application/pdf", "report.pdf"
+    db_session.commit()
+
+    with pytest.raises(ValueError, match="not a CSV file"):
+        run(db_session, application, admin)
+
+    db_session.expire_all()
+    analysis = db_session.query(Analysis).filter_by(application_id=application.id).one()
+    assert "report.pdf" in analysis.error_message and "codec" not in analysis.error_message
