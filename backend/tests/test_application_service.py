@@ -10,11 +10,15 @@ from app.models.application_status_history import ApplicationStatusHistory
 from app.models.enums import ApplicationStatus, StandardStatus
 from app.models.factory import Factory
 from app.models.standard_version import StandardVersion
+# from app.services.application_service import (
+#     ACTIVE_APPLICATION_INDEX,
+#     create_draft,
+#     get_application,
+#     list_applications,
+# )
 from app.services.application_service import (
     ACTIVE_APPLICATION_INDEX,
     create_draft,
-    get_application,
-    list_applications,
 )
 
 
@@ -163,110 +167,112 @@ def test_create_draft_rolls_back_unexpected_error():
     db.commit.assert_not_called()
 
 
-def test_list_applications_filters_orders_and_paginates_factory_results():
-    applications = [SimpleNamespace(id=73), SimpleNamespace(id=72)]
-    factory_query = MagicMock()
-    factory_query.filter.return_value.first.return_value = SimpleNamespace(id=12)
-    application_query = MagicMock()
-    (
-        application_query.filter.return_value
-        .order_by.return_value
-        .offset.return_value
-        .limit.return_value
-        .all.return_value
-    ) = applications
-    db = MagicMock()
-    db.query.side_effect = {
-        Factory: factory_query,
-        Application: application_query,
-    }.__getitem__
-
-    result = list_applications(db, user_id=5, skip=20, limit=10)
-
-    assert result == applications
-    factory_filter = factory_query.filter.call_args.args[0]
-    assert factory_filter.left.name == "user_id"
-    assert factory_filter.right.value == 5
-    application_filter = application_query.filter.call_args.args[0]
-    assert application_filter.left.name == "factory_id"
-    assert application_filter.right.value == 12
-    order_by = application_query.filter.return_value.order_by
-    order_by.assert_called_once()
-    assert tuple(map(str, order_by.call_args.args)) == (
-        "application.created_at DESC",
-        "application.id DESC",
-    )
-    application_query.filter.return_value.order_by.return_value.offset.assert_called_once_with(
-        20
-    )
-    application_query.filter.return_value.order_by.return_value.offset.return_value.limit.assert_called_once_with(
-        10
-    )
-
-
-def test_list_applications_rejects_user_without_factory():
-    factory_query = MagicMock()
-    factory_query.filter.return_value.first.return_value = None
-    db = MagicMock()
-    db.query.return_value = factory_query
-
-    with pytest.raises(HTTPException) as exc_info:
-        list_applications(db, user_id=5)
-
-    assert exc_info.value.status_code == 403
-    assert db.query.call_count == 1
-
-
-def test_get_application_returns_one_owned_by_factory():
-    application = SimpleNamespace(id=73, factory_id=12)
-    factory_query = MagicMock()
-    factory_query.filter.return_value.first.return_value = SimpleNamespace(id=12)
-    application_query = MagicMock()
-    application_query.filter.return_value.first.return_value = application
-    db = MagicMock()
-    db.query.side_effect = {
-        Factory: factory_query,
-        Application: application_query,
-    }.__getitem__
-
-    result = get_application(db, user_id=5, application_id=73)
-
-    assert result is application
-    factory_filter = factory_query.filter.call_args.args[0]
-    assert factory_filter.left.name == "user_id"
-    assert factory_filter.right.value == 5
-    application_filters = application_query.filter.call_args.args
-    assert len(application_filters) == 2
-    assert application_filters[0].left.name == "id"
-    assert application_filters[0].right.value == 73
-    assert application_filters[1].left.name == "factory_id"
-    assert application_filters[1].right.value == 12
-
-
-@pytest.mark.parametrize(
-    ("factory", "application"),
-    [
-        (None, None),
-        (SimpleNamespace(id=12), None),
-    ],
-)
-def test_get_application_returns_not_found_when_missing_or_not_owned(
-    factory,
-    application,
-):
-    factory_query = MagicMock()
-    factory_query.filter.return_value.first.return_value = factory
-    application_query = MagicMock()
-    application_query.filter.return_value.first.return_value = application
-    db = MagicMock()
-    db.query.side_effect = {
-        Factory: factory_query,
-        Application: application_query,
-    }.__getitem__
-
-    with pytest.raises(HTTPException) as exc_info:
-        get_application(db, user_id=5, application_id=73)
-
-    assert exc_info.value.status_code == (
-        403 if factory is None else 404
-    )
+# Tests of list_applications and get_application, which served only /api/demandes
+# (now unplugged; /api/applications has its own tests). Kept for reference:
+# def test_list_applications_filters_orders_and_paginates_factory_results():
+#     applications = [SimpleNamespace(id=73), SimpleNamespace(id=72)]
+#     factory_query = MagicMock()
+#     factory_query.filter.return_value.first.return_value = SimpleNamespace(id=12)
+#     application_query = MagicMock()
+#     (
+#         application_query.filter.return_value
+#         .order_by.return_value
+#         .offset.return_value
+#         .limit.return_value
+#         .all.return_value
+#     ) = applications
+#     db = MagicMock()
+#     db.query.side_effect = {
+#         Factory: factory_query,
+#         Application: application_query,
+#     }.__getitem__
+#
+#     result = list_applications(db, user_id=5, skip=20, limit=10)
+#
+#     assert result == applications
+#     factory_filter = factory_query.filter.call_args.args[0]
+#     assert factory_filter.left.name == "user_id"
+#     assert factory_filter.right.value == 5
+#     application_filter = application_query.filter.call_args.args[0]
+#     assert application_filter.left.name == "factory_id"
+#     assert application_filter.right.value == 12
+#     order_by = application_query.filter.return_value.order_by
+#     order_by.assert_called_once()
+#     assert tuple(map(str, order_by.call_args.args)) == (
+#         "application.created_at DESC",
+#         "application.id DESC",
+#     )
+#     application_query.filter.return_value.order_by.return_value.offset.assert_called_once_with(
+#         20
+#     )
+#     application_query.filter.return_value.order_by.return_value.offset.return_value.limit.assert_called_once_with(
+#         10
+#     )
+#
+#
+# def test_list_applications_rejects_user_without_factory():
+#     factory_query = MagicMock()
+#     factory_query.filter.return_value.first.return_value = None
+#     db = MagicMock()
+#     db.query.return_value = factory_query
+#
+#     with pytest.raises(HTTPException) as exc_info:
+#         list_applications(db, user_id=5)
+#
+#     assert exc_info.value.status_code == 403
+#     assert db.query.call_count == 1
+#
+#
+# def test_get_application_returns_one_owned_by_factory():
+#     application = SimpleNamespace(id=73, factory_id=12)
+#     factory_query = MagicMock()
+#     factory_query.filter.return_value.first.return_value = SimpleNamespace(id=12)
+#     application_query = MagicMock()
+#     application_query.filter.return_value.first.return_value = application
+#     db = MagicMock()
+#     db.query.side_effect = {
+#         Factory: factory_query,
+#         Application: application_query,
+#     }.__getitem__
+#
+#     result = get_application(db, user_id=5, application_id=73)
+#
+#     assert result is application
+#     factory_filter = factory_query.filter.call_args.args[0]
+#     assert factory_filter.left.name == "user_id"
+#     assert factory_filter.right.value == 5
+#     application_filters = application_query.filter.call_args.args
+#     assert len(application_filters) == 2
+#     assert application_filters[0].left.name == "id"
+#     assert application_filters[0].right.value == 73
+#     assert application_filters[1].left.name == "factory_id"
+#     assert application_filters[1].right.value == 12
+#
+#
+# @pytest.mark.parametrize(
+#     ("factory", "application"),
+#     [
+#         (None, None),
+#         (SimpleNamespace(id=12), None),
+#     ],
+# )
+# def test_get_application_returns_not_found_when_missing_or_not_owned(
+#     factory,
+#     application,
+# ):
+#     factory_query = MagicMock()
+#     factory_query.filter.return_value.first.return_value = factory
+#     application_query = MagicMock()
+#     application_query.filter.return_value.first.return_value = application
+#     db = MagicMock()
+#     db.query.side_effect = {
+#         Factory: factory_query,
+#         Application: application_query,
+#     }.__getitem__
+#
+#     with pytest.raises(HTTPException) as exc_info:
+#         get_application(db, user_id=5, application_id=73)
+#
+#     assert exc_info.value.status_code == (
+#         403 if factory is None else 404
+#     )
