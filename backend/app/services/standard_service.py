@@ -2,8 +2,10 @@
 import logging
 import os
 import uuid
-from pathlib import Path, PureWindowsPath
-from typing import List, Optional
+# from pathlib import Path, PureWindowsPath
+# from typing import List, Optional
+from pathlib import Path  # PureWindowsPath moved to app/core/storage.py
+from typing import List  # Optional was unused
 
 from fastapi import HTTPException, UploadFile, status
 from sqlalchemy.orm import Session
@@ -18,6 +20,7 @@ from app.models.required_document import RequiredDocument
 from app.models.standard import Standard
 from app.models.standard_version import StandardVersion
 from app.schemas.criterion import CriterionInput
+from app.core.storage import StoragePathError, resolve_storage_path
 
 logger = logging.getLogger(__name__)
 
@@ -326,7 +329,8 @@ def add_version(
     created_by: int,
 ) -> StandardVersion:
     """Add a new DRAFT version to an existing Standard."""
-    standard = get_standard(db, standard_id)
+    # standard = get_standard(db, standard_id)
+    get_standard(db, standard_id)  # 404 if the standard does not exist (the value was unused)
     pdf_key = _save_pdf(regulation_pdf)
 
     # Compute next version_number
@@ -450,37 +454,48 @@ def _remove_file(key: str) -> None:
         pass
 
 
-def _stored_pdf_path(key: str) -> Path:
-    relative_path = Path(key)
-    windows_path = PureWindowsPath(key)
-    if (
-        relative_path.is_absolute()
-        or windows_path.is_absolute()
-        or ".." in relative_path.parts
-        or ".." in windows_path.parts
-    ):
-        raise HTTPException(
-            status_code=500,
-            # detail="Le chemin du PDF enregistré est invalide.",
-            detail="The stored PDF path is invalid.",
-        )
+# Old copy, kept for reference (now app/core/storage.resolve_storage_path):
+# def _stored_pdf_path(key: str) -> Path:
+#     relative_path = Path(key)
+#     windows_path = PureWindowsPath(key)
+#     if (
+#         relative_path.is_absolute()
+#         or windows_path.is_absolute()
+#         or ".." in relative_path.parts
+#         or ".." in windows_path.parts
+#     ):
+#         raise HTTPException(
+#             status_code=500,
+#             # detail="Le chemin du PDF enregistré est invalide.",
+#             detail="The stored PDF path is invalid.",
+#         )
+#
+#     storage_root = Path(settings.UPLOAD_DIR).resolve()
+#     file_path = storage_root / relative_path
+#     resolved_path = file_path.resolve()
+#     if os.path.commonpath((str(storage_root), str(resolved_path))) != str(storage_root):
+#         raise HTTPException(
+#             status_code=500,
+#             # detail="Le chemin du PDF enregistré sort du stockage autorisé.",
+#             detail="The stored PDF path is outside the allowed storage.",
+#         )
+#     current_path = storage_root
+#     for part in relative_path.parts:
+#         current_path = current_path / part
+#         if current_path.is_symlink():
+#             raise HTTPException(
+#                 status_code=500,
+#                 # detail="Le chemin du PDF enregistré contient un lien symbolique.",
+#                 detail="The stored PDF path contains a symbolic link.",
+#             )
+#     return file_path
 
-    storage_root = Path(settings.UPLOAD_DIR).resolve()
-    file_path = storage_root / relative_path
-    resolved_path = file_path.resolve()
-    if os.path.commonpath((str(storage_root), str(resolved_path))) != str(storage_root):
-        raise HTTPException(
-            status_code=500,
-            # detail="Le chemin du PDF enregistré sort du stockage autorisé.",
-            detail="The stored PDF path is outside the allowed storage.",
-        )
-    current_path = storage_root
-    for part in relative_path.parts:
-        current_path = current_path / part
-        if current_path.is_symlink():
-            raise HTTPException(
-                status_code=500,
-                # detail="Le chemin du PDF enregistré contient un lien symbolique.",
-                detail="The stored PDF path contains a symbolic link.",
-            )
-    return file_path
+
+def _stored_pdf_path(key: str) -> Path:
+    """Path of a stored standard PDF; an unsafe key is a server error (500)."""
+    try:
+        return resolve_storage_path(key)
+    except StoragePathError as error:
+        detail = ("The stored PDF path contains a symbolic link." if "symbolic" in str(error)
+                  else "The stored PDF path is invalid.")
+        raise HTTPException(status_code=500, detail=detail) from error
