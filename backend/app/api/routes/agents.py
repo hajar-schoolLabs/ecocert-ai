@@ -202,8 +202,13 @@ def score_analysis(
 
 
 @router.post("/agent-5/test/{scenario_name}")
+# async def test_agent_5(
+#     scenario_name: str,
+# ):
+# The route had no sign-in check: anyone could make the server call Ollama.
 async def test_agent_5(
     scenario_name: str,
+    user: User = Depends(require_admin),
 ):
     """
     Test Agent 5 with mock data from one of the 5 scenarios.
