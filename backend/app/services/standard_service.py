@@ -117,10 +117,11 @@ def delete_standard(db: Session, standard_id: int) -> None:
     if any(version.status != StandardStatus.DRAFT for version in versions):
         raise HTTPException(
             status_code=409,
-            detail=(
-                "Suppression refusée : au moins une version n’est pas en "
-                "brouillon."
-            ),
+            # detail=(
+            #     "Suppression refusée : au moins une version n’est pas en "
+            #     "brouillon."
+            # ),
+            detail="Deletion refused: at least one version is not a draft.",
         )
 
     version_ids = [version.id for version in versions]
@@ -129,9 +130,13 @@ def delete_standard(db: Session, standard_id: int) -> None:
     ).first():
         raise HTTPException(
             status_code=409,
+            # detail=(
+            #     "Suppression refusée : une ou plusieurs demandes "
+            #     "référencent une version de cette norme."
+            # ),
             detail=(
-                "Suppression refusée : une ou plusieurs demandes "
-                "référencent une version de cette norme."
+                "Deletion refused: one or more requests use a version "
+                "of this standard."
             ),
         )
 
@@ -148,9 +153,13 @@ def delete_standard(db: Session, standard_id: int) -> None:
     ).first():
         raise HTTPException(
             status_code=409,
+            # detail=(
+            #     "Suppression refusée : des résultats d’analyse référencent "
+            #     "les critères de cette norme."
+            # ),
             detail=(
-                "Suppression refusée : des résultats d’analyse référencent "
-                "les critères de cette norme."
+                "Deletion refused: analysis results use the criteria "
+                "of this standard."
             ),
         )
 
@@ -195,9 +204,13 @@ def delete_standard(db: Session, standard_id: int) -> None:
     if failed_files:
         raise HTTPException(
             status_code=500,
+            # detail=(
+            #     "La norme a été supprimée, mais le nettoyage d’un ou "
+            #     "plusieurs PDF a échoué. Vérifiez le stockage."
+            # ),
             detail=(
-                "La norme a été supprimée, mais le nettoyage d’un ou "
-                "plusieurs PDF a échoué. Vérifiez le stockage."
+                "The standard was deleted, but one or more PDF files "
+                "could not be removed. Check the storage."
             ),
         )
 
@@ -216,7 +229,8 @@ def get_standard_version(
     if not version:
         raise HTTPException(
             status_code=404,
-            detail=f"Version {version_number} introuvable pour la norme {standard_id}.",
+            # detail=f"Version {version_number} introuvable pour la norme {standard_id}.",
+            detail=f"Version {version_number} not found for standard {standard_id}.",
         )
     return version
 
@@ -228,13 +242,15 @@ def get_standard_version_pdf_path(
     if not version.source_document_key:
         raise HTTPException(
             status_code=404,
-            detail="Aucun PDF original n’est associé à cette version.",
+            # detail="Aucun PDF original n’est associé à cette version.",
+            detail="This version has no original PDF.",
         )
     path = _stored_pdf_path(version.source_document_key)
     if path.is_symlink() or not path.is_file():
         raise HTTPException(
             status_code=404,
-            detail="Le PDF original de cette version est introuvable.",
+            # detail="Le PDF original de cette version est introuvable.",
+            detail="The original PDF of this version was not found.",
         )
     return path
 
@@ -249,12 +265,14 @@ def replace_validated_criteria(
     if version.status != StandardStatus.DRAFT:
         raise HTTPException(
             status_code=409,
-            detail="Les critères d’une version publiée ou clôturée ne peuvent pas être modifiés.",
+            # detail="Les critères d’une version publiée ou clôturée ne peuvent pas être modifiés.",
+            detail="The criteria of a published or closed version cannot be changed.",
         )
     if not version.extracted_criteria:
         raise HTTPException(
             status_code=409,
-            detail="Lancez d’abord l’extraction avant de valider les critères.",
+            # detail="Lancez d’abord l’extraction avant de valider les critères.",
+            detail="Run the extraction before validating the criteria.",
         )
 
     existing_ids = [
@@ -268,7 +286,8 @@ def replace_validated_criteria(
     ).first():
         raise HTTPException(
             status_code=409,
-            detail="Ces critères sont déjà référencés par des résultats d’analyse.",
+            # detail="Ces critères sont déjà référencés par des résultats d’analyse.",
+            detail="These criteria are already used by analysis results.",
         )
 
     try:
@@ -414,7 +433,8 @@ def _stored_pdf_path(key: str) -> Path:
     ):
         raise HTTPException(
             status_code=500,
-            detail="Le chemin du PDF enregistré est invalide.",
+            # detail="Le chemin du PDF enregistré est invalide.",
+            detail="The stored PDF path is invalid.",
         )
 
     storage_root = Path(settings.UPLOAD_DIR).resolve()
@@ -423,7 +443,8 @@ def _stored_pdf_path(key: str) -> Path:
     if os.path.commonpath((str(storage_root), str(resolved_path))) != str(storage_root):
         raise HTTPException(
             status_code=500,
-            detail="Le chemin du PDF enregistré sort du stockage autorisé.",
+            # detail="Le chemin du PDF enregistré sort du stockage autorisé.",
+            detail="The stored PDF path is outside the allowed storage.",
         )
     current_path = storage_root
     for part in relative_path.parts:
@@ -431,6 +452,7 @@ def _stored_pdf_path(key: str) -> Path:
         if current_path.is_symlink():
             raise HTTPException(
                 status_code=500,
-                detail="Le chemin du PDF enregistré contient un lien symbolique.",
+                # detail="Le chemin du PDF enregistré contient un lien symbolique.",
+                detail="The stored PDF path contains a symbolic link.",
             )
     return file_path

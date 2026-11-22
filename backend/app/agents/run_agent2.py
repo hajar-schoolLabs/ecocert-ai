@@ -41,7 +41,8 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     files = sorted(p for p in args.target.iterdir() if p.suffix.lower() in (".pdf", ".csv")) if args.target.is_dir() else [args.target]
     if not files:
-        print("Aucun fichier .pdf/.csv trouvé.", file=sys.stderr)
+        # print("Aucun fichier .pdf/.csv trouvé.", file=sys.stderr)
+        print("No .pdf or .csv file found.", file=sys.stderr)
         return 1
     for f in files:
         try:

@@ -74,7 +74,8 @@ def extract_criteria(
     if version.status != StandardStatus.DRAFT:
         raise HTTPException(
             status_code=409,
-            detail="L’extraction est réservée aux versions en brouillon.",
+            # detail="L’extraction est réservée aux versions en brouillon.",
+            detail="Extraction is only allowed on draft versions.",
         )
 
     try:

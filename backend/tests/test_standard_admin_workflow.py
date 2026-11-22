@@ -234,7 +234,8 @@ def test_standard_delete_refuses_published_versions():
         standard_service.delete_standard(db, standard.id)
 
     assert error.value.status_code == 409
-    assert "brouillon" in error.value.detail
+    # assert "brouillon" in error.value.detail
+    assert "draft" in error.value.detail
     assert not db.committed
 
 
@@ -255,7 +256,8 @@ def test_standard_delete_refuses_versions_referenced_by_applications():
         standard_service.delete_standard(db, standard.id)
 
     assert error.value.status_code == 409
-    assert "demandes" in error.value.detail
+    # assert "demandes" in error.value.detail
+    assert "requests" in error.value.detail
     assert not db.committed
 
 
