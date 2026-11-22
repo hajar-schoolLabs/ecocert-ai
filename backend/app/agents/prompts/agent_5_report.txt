@@ -24,17 +24,18 @@ Return ONLY a valid JSON object with this exact structure:
   "permit_status": "string - 'valid', 'expired', or 'missing'",
   "inspection_status": "string - 'compliant', 'non_compliant', or 'needs_review'",
   "score": 92,
-  "recommendation": "favorable",
+  "recommendation": "FAVORABLE",
   "decision": "Certified",
   "conclusion": "string - final conclusion in 2-3 sentences explaining the recommendation"
 
 }
 
 RULES:
-- recommendation must be one of: "favorable", "conditionnelle", "defavorable"
-- decision must be one of: "Certified", "Conditional", "Rejected"
+- recommendation must be one of: "FAVORABLE", "CONDITIONAL", "UNFAVORABLE"; copy it from the Agent 4 output
+- decision must be one of: "Certified", "Conditional", "Rejected"; copy it from the Agent 4 output
+- score must be the Agent 4 overall_score rounded to a whole number
 - Base EVERY statement on the input data — do NOT invent measurements, criteria, or scores
 - If information is missing, say so explicitly in the analysis
-- The conclusion must justify the recommendation based on the score and bloquant criteria
-- Use clear, professional French in the analysis and conclusion
+- The conclusion must justify the recommendation based on the score and the blocking criteria
+- Use clear, professional English in the analysis and conclusion
 - Return ONLY the JSON, no markdown formatting, no explanation outside JSON

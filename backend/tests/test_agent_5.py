@@ -36,7 +36,8 @@ async def test_agent_5_atlas_cement_certified(monkeypatch):
             "permit_status": "valid",
             "inspection_status": "compliant",
             "score": 92,
-            "recommendation": "favorable",
+            # "recommendation": "favorable",
+            "recommendation": "FAVORABLE",
             "decision": "Certified",
             "conclusion": "The factory meets the applicable criteria and can be certified.",
         }),
@@ -50,7 +51,8 @@ async def test_agent_5_atlas_cement_certified(monkeypatch):
 
     assert result.score == 92
     assert result.decision == "Certified"
-    assert result.recommendation == "favorable"
+    # assert result.recommendation == "favorable"
+    assert result.recommendation == "FAVORABLE"
     assert "NOx" in result.compliant_pollutants
     assert len(result.analysis) >= 3
     assert len(result.conclusion) > 50
@@ -69,7 +71,8 @@ async def test_agent_5_rejects_score_mismatch(monkeypatch):
             "permit_status": "valid",
             "inspection_status": "compliant",
             "score": 45,
-            "recommendation": "defavorable",
+            # "recommendation": "defavorable",
+            "recommendation": "UNFAVORABLE",
             "decision": "Rejected",
             "conclusion": "Conclusion",
         }),
@@ -98,7 +101,8 @@ async def test_agent_5_rejected_report(monkeypatch):
             "permit_status": "valid",
             "inspection_status": "compliant",
             "score": 45,
-            "recommendation": "defavorable",
+            # "recommendation": "defavorable",
+            "recommendation": "UNFAVORABLE",
             "decision": "Rejected",
             "conclusion": "The factory cannot be certified because PM exceeds the threshold.",
         }),
