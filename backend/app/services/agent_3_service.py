@@ -22,6 +22,7 @@ from app.models.agent_execution import AgentExecution
 from app.models.analysis import Analysis
 from app.models.document import Document
 from app.models.enums import AgentCode, AgentStatus, DocumentType
+from app.core.storage import resolve_storage_path
 
 
 AGENT_3_PROMPT_VERSION = "agent_3_v1"
@@ -167,16 +168,22 @@ def _read_pdf_document(document: Document | None) -> PDFDocumentInput | None:
     )
 
 
-def _resolve_storage_path(storage_key: str) -> Path:
-    if not storage_key or not storage_key.strip():
-        raise ValueError("Document storage key must not be empty")
+# Old copy, kept for reference (now app/core/storage.resolve_storage_path):
+# def _resolve_storage_path(storage_key: str) -> Path:
+#     if not storage_key or not storage_key.strip():
+#         raise ValueError("Document storage key must not be empty")
+#
+#     storage_root = Path(settings.UPLOAD_DIR).resolve()
+#     path = (storage_root / storage_key).resolve()
+#     try:
+#         path.relative_to(storage_root)
+#     except ValueError as exc:
+#         raise ValueError("Document storage key resolves outside the upload directory") from exc
+#     if path == storage_root:
+#         raise ValueError("Document storage key must identify a file")
+#     return path
 
-    storage_root = Path(settings.UPLOAD_DIR).resolve()
-    path = (storage_root / storage_key).resolve()
-    try:
-        path.relative_to(storage_root)
-    except ValueError as exc:
-        raise ValueError("Document storage key resolves outside the upload directory") from exc
-    if path == storage_root:
-        raise ValueError("Document storage key must identify a file")
-    return path
+
+def _resolve_storage_path(storage_key: str) -> Path:
+    """Path of a stored file: the shared, strictest check of the backend."""
+    return resolve_storage_path(storage_key)
