@@ -54,7 +54,8 @@ function renderRequests(applications) {
   }
   const rows = applications.map((a) => `
     <tr>
-      <td>#${UI.escape(a.id)}</td>
+      <!-- <td>#${UI.escape(a.id)}</td> -->
+      <td>${UI.escape(a.id)}</td>
       <td class="fw-semibold">${UI.escape(a.factory.name)}
         <div class="text-secondary small fw-normal">${UI.escape(a.factory.sector)} · ${UI.escape(a.factory.country)}</div>
       </td>

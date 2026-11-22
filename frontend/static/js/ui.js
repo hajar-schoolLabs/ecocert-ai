@@ -292,7 +292,8 @@ const UI = (() => {
   function requestsTable(applications) {
     const rows = applications.map((row) => `
       <tr>
-        <td class="fw-semibold">#${row.id}</td>
+        <!-- <td class="fw-semibold">#${row.id}</td> -->
+        <td class="fw-semibold">${row.id}</td>
         <td>
           ${escape(row.standard_name)} <span class="text-secondary small">v${escape(row.version_number)}</span>
           <div class="d-md-none mt-1">${badge(APPLICATION_STATUS, row.status)}</div>
@@ -302,7 +303,7 @@ const UI = (() => {
         <td class="d-none d-md-table-cell">${badge(APPLICATION_STATUS, row.status)}</td>
         <td class="text-end">
           <a class="btn btn-sm btn-outline-primary" href="/factory/requests/${row.id}"
-             aria-label="Open request #${row.id}">Open</a>
+             aria-label="Open request ${row.id}">Open</a>
         </td>
       </tr>`).join("");
 
