@@ -1,5 +1,5 @@
 /*
- * Admin: requests sent by the factories (read only).
+ * Admin: requests sent by the factories, and the launch of their analysis (Agents 2 to 5).
  * Data comes from GET /api/admin/applications (admin role required on the server).
  */
 const requestsList = document.getElementById("requests-list");
@@ -94,11 +94,143 @@ function renderDetail(detail) {
           ${h.from_status ? `${UI.escape(REQUEST_STATUS_LABELS[h.from_status] ?? h.from_status)} → ` : ""}${UI.escape(REQUEST_STATUS_LABELS[h.to_status] ?? h.to_status)}
           <span class="text-secondary">(${UI.escape(h.reason)})</span>
         </li>`).join("");
+  // return `
+  //   <div class="row g-4 py-2">
+  //     <div class="col-md-6"><h3 class="h6">Documents</h3><ul class="mb-0">${documents}</ul></div>
+  //     <div class="col-md-6"><h3 class="h6">History</h3><ul class="mb-0">${history}</ul></div>
+  //   </div>`;
   return `
     <div class="row g-4 py-2">
       <div class="col-md-6"><h3 class="h6">Documents</h3><ul class="mb-0">${documents}</ul></div>
       <div class="col-md-6"><h3 class="h6">History</h3><ul class="mb-0">${history}</ul></div>
+      <div class="col-12" data-analysis-panel="${UI.escape(detail.id)}">${renderAnalysis(detail)}</div>
     </div>`;
+}
+
+/* ── Analysis (Agents 2 to 5) ───────────────────────────────────────────── */
+
+// The orchestrator starts an analysis from these statuses; ERROR means "run it again".
+const CAN_LAUNCH = ["PENDING", "ERROR"];
+const AGENT_NAMES = {
+  EMISSION: "Agent 2 · Emissions",
+  VERIFICATION: "Agent 3 · Documents",
+  SCORING: "Agent 4 · Score",
+  REPORT: "Agent 5 · Report",
+};
+
+const runAnalysis = (id) =>
+  request(`/api/agents/pipelines/applications/${encodeURIComponent(id)}/run`, { method: "POST" });
+
+function launchButton(detail) {
+  if (!CAN_LAUNCH.includes(detail.status)) return "";
+  const label = detail.latest_analysis ? "Run the analysis again" : "Launch analysis";
+  return `
+    <button class="btn btn-success btn-sm" type="button" data-run-analysis="${UI.escape(detail.id)}">
+      <i class="bi bi-play-fill" aria-hidden="true"></i> ${label}
+    </button>`;
+}
+
+function renderAgents(agents) {
+  if (!agents.length) return "";
+  const items = agents.map((a) => `
+    <li class="d-flex flex-wrap gap-2 align-items-center">
+      <span>${UI.escape(AGENT_NAMES[a.code] ?? a.code)}</span>
+      ${UI.badge(UI.AGENT_STATUS, a.status)}
+      ${a.error_message ? `<span class="text-danger small">${UI.escape(a.error_message)}</span>` : ""}
+    </li>`).join("");
+  return `<ul class="list-unstyled d-grid gap-1 mb-3">${items}</ul>`;
+}
+
+function renderReport(report) {
+  if (!report) return "";
+  const points = (report.analysis ?? []).map((p) => `<li>${UI.escape(p)}</li>`).join("");
+  const list = (title, values) => values?.length
+    ? `<p class="mb-1"><strong>${title}:</strong> ${values.map(UI.escape).join(", ")}</p>` : "";
+  return `
+    <div class="border rounded p-3 bg-white">
+      <h4 class="h6">Report (Agent 5)</h4>
+      <p>${UI.escape(report.factory_summary ?? "")}</p>
+      ${points ? `<ul>${points}</ul>` : ""}
+      ${list("Compliant pollutants", report.compliant_pollutants)}
+      ${list("Non-compliant pollutants", report.non_compliant_pollutants)}
+      ${list("Inconsistencies", report.inconsistencies)}
+      <p class="mb-1"><strong>Permit:</strong> ${UI.escape(report.permit_status ?? "-")}
+        · <strong>Inspection:</strong> ${UI.escape(report.inspection_status ?? "-")}</p>
+      <p class="mb-0"><strong>Conclusion:</strong> ${UI.escape(report.conclusion ?? "")}</p>
+    </div>`;
+}
+
+function renderAnalysis(detail) {
+  const analysis = detail.latest_analysis;
+  let body;
+  if (!analysis) {
+    body = '<p class="text-secondary mb-2">No analysis has run for this request yet.</p>';
+  } else {
+    const score = analysis.global_score === null ? "-" : `${analysis.global_score} / 100`;
+    body = `
+      <p class="mb-2">Attempt ${UI.escape(analysis.attempt_number)} ·
+        ${UI.badge(UI.AGENT_STATUS, analysis.status)} ·
+        started on ${UI.formatDate(analysis.started_at)}</p>
+      <p class="mb-2"><strong>Score:</strong> ${UI.escape(score)}
+        ${analysis.recommendation ? ` · ${UI.badge(UI.RECOMMENDATION, analysis.recommendation)}` : ""}</p>
+      ${analysis.error_message
+        ? `<div class="alert status-danger border-0 py-2">${UI.escape(analysis.error_message)}</div>` : ""}
+      ${renderAgents(analysis.agents)}
+      ${renderReport(analysis.report)}`;
+  }
+  return `
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+      <h3 class="h6 mb-0">Analysis</h3>
+      ${launchButton(detail)}
+    </div>
+    ${body}
+    <p class="small text-secondary mb-0" data-analysis-progress hidden aria-live="polite">
+      <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+      Agents 2 to 5 are running. With the local model this can take several minutes:
+      keep this page open.
+    </p>`;
+}
+
+async function launchAnalysis(button) {
+  const id = button.dataset.runAnalysis;
+  const panel = requestsList.querySelector(`[data-analysis-panel="${CSS.escape(id)}"]`);
+  const cell = panel.closest("td");
+  const progress = panel.querySelector("[data-analysis-progress]");
+  UI.setBusy(button, true);
+  progress.hidden = false;
+  let failure = null;
+  try {
+    await runAnalysis(id);
+  } catch (error) {
+    failure = error.message;
+  }
+  // Show the saved result (or the saved error), then refresh the status in the list
+  try {
+    cell.innerHTML = renderDetail(await getAdminApplication(id));
+    if (failure) {
+      cell.querySelector(`[data-analysis-panel="${CSS.escape(id)}"]`).insertAdjacentHTML(
+        "afterbegin", `<div class="alert status-danger border-0 py-2">${UI.escape(failure)}</div>`);
+    }
+  } catch (error) {
+    progress.hidden = true;
+    UI.setBusy(button, false);
+    panel.insertAdjacentHTML("afterbegin",
+      `<div class="alert status-danger border-0 py-2">${UI.escape(failure ?? error.message)}</div>`);
+    return;
+  }
+  refreshStatus(id);
+}
+
+/** Updates the status badge of one row without closing its open details. */
+async function refreshStatus(id) {
+  try {
+    const applications = await getAdminApplications(statusSelect.value, searchInput.value.trim());
+    const current = applications.find((a) => String(a.id) === String(id));
+    const button = requestsList.querySelector(`[data-toggle-request="${CSS.escape(id)}"]`);
+    if (current && button) button.closest("tr").children[3].innerHTML = statusLabel(current.status);
+  } catch {
+    // The list keeps the old badge; the details already show the new status.
+  }
 }
 
 async function loadRequests() {
@@ -116,6 +248,11 @@ async function loadRequests() {
 }
 
 requestsList.addEventListener("click", async (event) => {
+  const launch = event.target.closest("[data-run-analysis]");
+  if (launch) {
+    launchAnalysis(launch);
+    return;
+  }
   const button = event.target.closest("[data-toggle-request]");
   if (!button) return;
   const id = button.dataset.toggleRequest;
