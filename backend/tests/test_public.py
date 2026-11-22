@@ -1,17 +1,22 @@
-"""Tests des routes publiques (SQLite en mémoire, sans authentification)."""
+# """Tests des routes publiques (SQLite en mémoire, sans authentification)."""
+"""Public routes tests, without authentication, on the ecocert_test PostgreSQL
+database of conftest.py (built with the Alembic migrations, like production)."""
 from datetime import date, datetime, timedelta, timezone
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.ext.compiler import compiles
+# Old SQLite setup, kept as comments: SQLite ignores the partial indexes and
+# the JSONB type of the real schema, so it does not test what production runs.
+# from sqlalchemy import create_engine
+# from sqlalchemy.dialects.postgresql import JSONB
+# from sqlalchemy.ext.compiler import compiles
+# from sqlalchemy.pool import StaticPool
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.api.routes import public
-from app.core.database import Base, get_db
+# from app.core.database import Base, get_db
+from app.core.database import get_db
 from app.models import *  # noqa: F401,F403
 from app.models.analysis import Analysis
 from app.models.application import Application
@@ -25,20 +30,25 @@ from app.models.standard_version import StandardVersion
 from app.models.user import User
 
 
-@compiles(JSONB, "sqlite")
-def _jsonb_sqlite(type_, compiler, **kw):
-    return "JSON"
+# @compiles(JSONB, "sqlite")
+# def _jsonb_sqlite(type_, compiler, **kw):
+#     return "JSON"
+#
+#
+# engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)  # jamais la base de l'équipe
+# SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
-engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)  # jamais la base de l'équipe
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-
-
+# @pytest.fixture()
+# def client():
+#     Base.metadata.drop_all(engine)
+#     Base.metadata.create_all(engine)
+#     db = SessionLocal()
 @pytest.fixture()
-def client():
-    Base.metadata.drop_all(engine)
-    Base.metadata.create_all(engine)
-    db = SessionLocal()
+def client(test_engine, db_session):
+    """ecocert_test is never the team database; db_session empties it after each test."""
+    SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
+    db = db_session
     admin = User(name="A", email="a@x.io", password_hash="x", role=UserRole.ADMIN)
     users = [User(name=f"U{i}", email=f"u{i}@x.io", password_hash="x", role=UserRole.FACTORY) for i in range(6)]
     db.add_all([admin, *users]); db.flush()
@@ -85,7 +95,8 @@ def client():
     decide(facs[4], DecisionStatus.REJECTED, days_ago=1, version=v1)
     decide(facs[5], DecisionStatus.GRANTED, days_ago=30)   # certifiée, puis nouvelle demande à corriger -> reste affichée
     decide(facs[5], DecisionStatus.CORRECTIONS_REQUESTED, days_ago=1, version=v1)
-    db.commit(); db.close()
+    # db.commit(); db.close()
+    db.commit()  # db_session is closed and emptied by conftest.py
 
     app = FastAPI()
     app.include_router(public.router, prefix="/api/public")

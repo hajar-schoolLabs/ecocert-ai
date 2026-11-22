@@ -4,14 +4,17 @@ from datetime import datetime, timezone
 import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.ext.compiler import compiles
+# Old SQLite setup, kept as comments. SQLite ignores postgresql_where, so the
+# partial unique index on document refused an old (superseded) + a new document.
+# from sqlalchemy import create_engine
+# from sqlalchemy.dialects.postgresql import JSONB
+# from sqlalchemy.ext.compiler import compiles
+# from sqlalchemy.pool import StaticPool
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.api.routes import admin_applications
-from app.core.database import Base, get_db
+# from app.core.database import Base, get_db
+from app.core.database import get_db
 from app.core.dependencies import require_admin
 from app.models import *  # noqa: F401,F403
 from app.models.application import Application
@@ -23,14 +26,13 @@ from app.models.standard import Standard
 from app.models.standard_version import StandardVersion
 from app.models.user import User
 
-
-@compiles(JSONB, "sqlite")
-def _j(t, c, **kw):
-    return "JSON"
-
-
-engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
-Session = sessionmaker(bind=engine, autoflush=False)
+# @compiles(JSONB, "sqlite")
+# def _j(t, c, **kw):
+#     return "JSON"
+#
+#
+# engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+# Session = sessionmaker(bind=engine, autoflush=False)
 state = {"admin": True}
 
 
@@ -39,12 +41,19 @@ def fake_admin():
         raise HTTPException(403, "Admin account required")
 
 
+# @pytest.fixture()
+# def client():
+#     state["admin"] = True
+#     Base.metadata.drop_all(engine)
+#     Base.metadata.create_all(engine)
+#     db = Session()
 @pytest.fixture()
-def client():
+def client(test_engine, db_session):
+    """Runs on the ecocert_test PostgreSQL database (conftest.py), so the partial
+    unique index on document (only active documents) works as in production."""
     state["admin"] = True
-    Base.metadata.drop_all(engine)
-    Base.metadata.create_all(engine)
-    db = Session()
+    Session = sessionmaker(bind=test_engine, autoflush=False)
+    db = db_session
     admin = User(name="A", email="a@x.io", password_hash="x", role=UserRole.ADMIN)
     u1 = User(name="U1", email="u1@x.io", password_hash="x", role=UserRole.FACTORY)
     u2 = User(name="U2", email="u2@x.io", password_hash="x", role=UserRole.FACTORY)
@@ -68,7 +77,8 @@ def client():
         ApplicationStatusHistory(application_id=sent.id, from_status=AS.DRAFT, to_status=AS.PENDING,
                                  changed_by=u1.id, reason="Submitted by the factory"),
     ])
-    db.commit(); db.close()
+    # db.commit(); db.close()
+    db.commit()  # db_session is closed and cleaned by conftest.py
     app = FastAPI()
     app.include_router(admin_applications.router, prefix="/api/admin/applications")
 
