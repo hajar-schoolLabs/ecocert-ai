@@ -9,6 +9,7 @@ Montage dans main.py :
 
 Lecture seule. Réservé au rôle ADMIN (require_admin). Pas de téléchargement de fichier ici.
 """
+import json
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -16,7 +17,9 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.database import get_db
 from app.core.dependencies import require_admin
+from app.models.analysis import Analysis
 from app.models.application import Application
+from app.models.enums import AgentCode
 from app.models.enums import ApplicationStatus as AS
 from app.models.standard_version import StandardVersion
 
@@ -63,7 +66,9 @@ def list_applications(
 def get_application(application_id: int, db: Session = Depends(get_db)):
     a = (
         db.query(Application)
-        .options(*_load(), selectinload(Application.status_history))
+        # .options(*_load(), selectinload(Application.status_history))
+        .options(*_load(), selectinload(Application.status_history),
+                 selectinload(Application.analyses).selectinload(Analysis.agent_executions))
         .filter(Application.id == application_id, Application.status != AS.DRAFT)
         .first()
     )
@@ -80,4 +85,36 @@ def get_application(application_id: int, db: Session = Depends(get_db)):
             {"from_status": h.from_status, "to_status": h.to_status, "changed_at": h.changed_at, "reason": h.reason}
             for h in a.status_history
         ],
+        # The last analysis (pipeline of Agents 2 to 5), shown under "Analysis" in the admin page
+        "latest_analysis": _latest_analysis(a),
+    }
+
+
+AGENT_ORDER = [AgentCode.EMISSION, AgentCode.VERIFICATION, AgentCode.SCORING, AgentCode.REPORT]
+
+
+def _latest_analysis(a: Application) -> dict | None:
+    """Status, score and report of the last analysis, or None if no analysis ran yet."""
+    if not a.analyses:
+        return None
+    analysis = max(a.analyses, key=lambda x: x.attempt_number)
+    executions = {e.agent_code: e for e in analysis.agent_executions}
+    try:
+        report = json.loads(analysis.report) if analysis.report else None
+    except ValueError:
+        report = None
+    return {
+        "id": analysis.id,
+        "attempt_number": analysis.attempt_number,
+        "status": analysis.status,
+        "started_at": analysis.started_at,
+        "finished_at": analysis.finished_at,
+        "global_score": float(analysis.global_score) if analysis.global_score is not None else None,
+        "recommendation": analysis.recommendation,
+        "error_message": analysis.error_message,
+        "agents": [
+            {"code": code, "status": executions[code].status, "error_message": executions[code].error_message}
+            for code in AGENT_ORDER if code in executions
+        ],
+        "report": report,
     }
