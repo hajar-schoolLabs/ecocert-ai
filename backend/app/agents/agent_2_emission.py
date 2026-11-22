@@ -19,10 +19,19 @@ from pathlib import Path
 from app.agents.output_schemas.agent_2_schema import MAIN_POLLUTANTS, Emission, EmissionReport, OtherValue, Period
 
 # code -> (catégorie, alias normalisés)  ; _norm() supprime accents, indices (₂->2) et ponctuation
+# Old aliases of the main pollutants, kept for reference:
+#     "NOx": ("main", ["nox", "no2", "oxydes d azote", "oxyde d azote", "nitrogen oxides"]),
+#     "SO2": ("main", ["so2", "dioxyde de soufre", "sulfur dioxide", "sulphur dioxide"]),
+#     "PM": ("main", ["pm", "poussieres", "poussiere", "particules", "matieres particulaires", "particulate matter", "dust", "tsp"]),
+# Added the names used in real UK/EU permit reports (Padeswood annual reports):
+# "Oxides of nitrogen", "SOx" (sulphur oxides, expressed as SO2), "Particulates".
 POLLUTANTS = {
-    "NOx": ("main", ["nox", "no2", "oxydes d azote", "oxyde d azote", "nitrogen oxides"]),
-    "SO2": ("main", ["so2", "dioxyde de soufre", "sulfur dioxide", "sulphur dioxide"]),
-    "PM": ("main", ["pm", "poussieres", "poussiere", "particules", "matieres particulaires", "particulate matter", "dust", "tsp"]),
+    "NOx": ("main", ["nox", "no2", "oxydes d azote", "oxyde d azote", "nitrogen oxides",
+                     "oxides of nitrogen", "nitrogen oxide"]),
+    "SO2": ("main", ["so2", "dioxyde de soufre", "sulfur dioxide", "sulphur dioxide",
+                     "sox", "sulphur oxides", "sulfur oxides", "oxides of sulphur"]),
+    "PM": ("main", ["pm", "poussieres", "poussiere", "particules", "matieres particulaires", "particulate matter", "dust", "tsp",
+                    "particulates", "particulate", "total particulate matter"]),
     "CO2": ("main", ["co2", "dioxyde de carbone", "carbon dioxide"]),
     "HCl": ("additional", ["hcl", "chlorure d hydrogene", "hydrogen chloride"]),
     "HF": ("additional", ["hf", "fluorure d hydrogene", "hydrogen fluoride"]),
@@ -207,7 +216,120 @@ def _identification(tables, lines):
         head = " ".join(t for _, t in lines[:4])
         m = re.search(r"(?:20|19)\d{2}", head)
         year = int(m.group(0)) if m else None
+    if year is None:
+        # Real reports often give the year only in the text: "data collected during 2020",
+        # "breaches in 2015". The year written most often after such words is kept.
+        found = re.findall(r"(?i)\b(?:during|in|for|year|calendar year|annee|en|pour)\s+((?:19|20)\d{2})\b",
+                           " ".join(t for _, t in lines))
+        year = int(max(set(found), key=found.count)) if found else None
     return factory, year
+
+
+# --------------------------------------------------------------------------
+# Real report layouts (added): the two rules below read the tables of real
+# permit reports, which pdfplumber returns as plain text lines.
+# --------------------------------------------------------------------------
+NUMBER_TOKEN = re.compile(r"(?<![\w.])\d+(?:[.,]\d+)?(?![\w])")
+EMISSION_POINT = re.compile(r"^[A-Z]{1,2}\d{1,3}\s+")  # "A8 ", "W1 "
+
+
+def _code_in(name: str) -> tuple[str | None, int]:
+    """Pollutant code at the start of a text, and how many words it uses ("Oxides of nitrogen 450" -> NOx, 3)."""
+    words = _norm(name).split()
+    for size in (4, 3, 2, 1):
+        code = ALIAS.get(" ".join(words[:size]))
+        if code:
+            return code, size
+    return None, 0
+
+
+def _code_anywhere(name: str) -> str | None:
+    """Longest pollutant name found as whole words in a title ("VOC's as total organic carbon" -> TOC)."""
+    text = f" {_norm(name)} "
+    best = max((alias for alias in ALIAS if f" {alias} " in text), key=len, default=None)
+    return ALIAS[best] if best else None
+
+
+def _numbers_after(line: str, words_used: int) -> list[float]:
+    """Numbers written after the first words of a line (the pollutant name)."""
+    rest = " ".join(line.split()[words_used:])
+    return [parse_number(n) for n in NUMBER_TOKEN.findall(rest)]
+
+
+def _from_limit_mean_rows(lines, global_unit, year):
+    """Rule A. A header with "Limit" and "Mean", then one row per pollutant:
+
+        Permit Reference | Description | Daily Average Limit (mg/m3) | Annual Mean (mg/m3) | Standard deviation
+        A8 NOx 450 363 37.6
+
+    The header says which number is the mean (the declared value) and which is the limit.
+    """
+    emissions, seen = [], set()
+    header = None  # (page, mean_first, unit, aggregation)
+    for index, (page, line) in enumerate(lines):
+        low = _norm(line)
+        if " limit" in f" {low}" or low.startswith("limit"):
+            window = " ".join(t for _, t in lines[index:index + 3])
+            low_window = _norm(window)
+            if "mean" in low_window or "moyenne" in low_window:
+                limit_at = low_window.find("limit")
+                mean_at = min(p for p in (low_window.find("mean"), low_window.find("moyenne")) if p >= 0)
+                header = (page, mean_at < limit_at, find_unit(window),
+                          "annual_mean" if "annual" in low_window or "annuelle" in low_window else "unknown")
+            continue
+        if header is None or header[0] != page:
+            continue
+        row = EMISSION_POINT.sub("", line.strip())
+        code, used = _code_in(row)
+        if code is None or code in seen:
+            continue
+        numbers = [n for n in _numbers_after(row, used) if n is not None]
+        if len(numbers) < 2:
+            continue
+        _, mean_first, unit, aggregation = header
+        value, limit = (numbers[0], numbers[1]) if mean_first else (numbers[1], numbers[0])
+        unit = unit or global_unit
+        seen.add(code)
+        emissions.append(Emission(
+            pollutant=code, category=POLLUTANTS[code][0], value=value, unit=unit or DEFAULT_UNIT,
+            period=str(year) if year else None, aggregation=aggregation, reported_limit=limit,
+            source_page=page, source_text=line.strip(), confidence=0.85 if unit else 0.7,
+            needs_review=unit is None))
+    return emissions
+
+
+def _from_pollutant_blocks(lines, global_unit, year):
+    """Rule B. One block per pollutant (annual report template of the UK regulator):
+
+        Pollutant: Oxides of nitrogen
+        Daily mean ELV 500 500 ...
+        Annual daily mean 428 Monthly daily mean 436 424 ...
+    """
+    emissions, seen = [], set()
+    current, limit, title_line = None, None, ""
+    for page, line in lines:
+        m = re.match(r"(?i)^\s*(?:pollutant|polluant)\s*:\s*(.+)$", line)
+        if m:
+            current, limit, title_line = _code_anywhere(m.group(1)), None, line.strip()
+            continue
+        if current is None or current in seen:
+            continue
+        low = _norm(line)
+        if low.startswith(("daily mean elv", "elv", "emission limit value", "valeur limite")):
+            numbers = NUMBER_TOKEN.findall(line)
+            limit = parse_number(numbers[0]) if numbers else None
+        elif low.startswith(("annual daily mean", "annual mean", "moyenne annuelle")):
+            numbers = NUMBER_TOKEN.findall(line)
+            if not numbers:
+                continue
+            seen.add(current)
+            unit = global_unit
+            emissions.append(Emission(
+                pollutant=current, category=POLLUTANTS[current][0], value=parse_number(numbers[0]),
+                unit=unit or DEFAULT_UNIT, period=str(year) if year else None, aggregation="annual_mean",
+                reported_limit=limit, source_page=page, source_text=f"{title_line} | {line.strip()}",
+                confidence=0.8 if unit else 0.65, needs_review=unit is None))
+    return emissions
 
 
 from app.agents.sensor_summary import is_sensor_log  # noqa: E402  (évite une dépendance circulaire)
@@ -228,6 +350,13 @@ def extract_emission_report(path: str | Path, factory_id: int | None = None) -> 
     global_unit = find_unit(full_text)
 
     emissions, others = _from_emission_tables(tables, global_unit, aggregation, period, year)
+    # if not emissions:
+    #     emissions = _from_text_lines(lines, global_unit, aggregation, period, year)
+    # Real report layouts are tried before the "NOx : 450 mg/Nm3" lines.
+    if not emissions:
+        emissions = _from_limit_mean_rows(lines, global_unit, year)
+    if not emissions:
+        emissions = _from_pollutant_blocks(lines, global_unit, year)
     if not emissions:
         emissions = _from_text_lines(lines, global_unit, aggregation, period, year)
 
