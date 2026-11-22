@@ -39,6 +39,7 @@ from app.models.factory import Factory
 from app.models.required_document import RequiredDocument
 from app.models.standard_version import StandardVersion
 from app.services.application_service import create_draft
+from app.core.storage import resolve_storage_path
 
 LOCKED = "The analysis has already been launched, so this request can no longer be edited or cancelled"
 NOT_FOUND = "Application not found"
@@ -378,8 +379,14 @@ def _detect_type(filename: str, content: bytes) -> Tuple[str, str]:
     raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"This file is not a valid {extension.upper()} file")
 
 
+# Old copy, kept for reference (now app/core/storage.resolve_storage_path):
+# def _storage_path(storage_key: str) -> Path:
+#     return Path(settings.UPLOAD_DIR) / storage_key
+
+
 def _storage_path(storage_key: str) -> Path:
-    return Path(settings.UPLOAD_DIR) / storage_key
+    """Path of a stored file: the shared, strictest check of the backend."""
+    return resolve_storage_path(storage_key)
 
 
 def _remove_file(storage_key: str) -> None:
