@@ -48,12 +48,11 @@ class Criterion(Base):
     unit = Column(String(50), nullable=False)
 
     comparison_basis = Column(String(150), nullable=False)
-    weight = Column(Numeric(5, 2), nullable=False)
+    weight = Column(Numeric(5, 2), nullable=True)
 
     is_blocking = Column(
         Boolean,
-        nullable=False,
-        server_default="false",
+        nullable=True,
     )
 
     standard_version = relationship(

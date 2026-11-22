@@ -102,6 +102,11 @@ class Analysis(Base):
         back_populates="analysis",
     )
 
+    document_links = relationship(
+        "AnalysisDocument",
+        back_populates="analysis",
+    )
+
     decision = relationship(
         "Decision",
         back_populates="analysis",

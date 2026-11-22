@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{# Layout for pages shown before sign-in: logo and card, no sidebar. #}
+{% block body %}
+<main class="auth-page">
+    <div class="card auth-card {{ card_class | default('') }}">
+        <div class="card-body p-4 p-sm-5">
+            <a href="/" class="auth-logo-link" aria-label="Back to the EcoCert home page">
+                <img class="auth-logo" src="{{ url_for('static', path='images/ecocert-logo-full.png') }}" alt="EcoCert AI logo">
+            </a>            {% block auth_content %}{% endblock %}
+        </div>
+    </div>
+
+    <footer class="auth-footer">
+        <nav aria-label="Site links">
+            <a href="/">Home</a>
+            <a href="/standards">Standards</a>
+            <a href="/usines">Certified factories</a>
+        </nav>
+        <p class="mb-0">&copy; 2026 EcoCert AI · Industrial eco-certification</p>
+    </footer>
+</main>
+{% endblock %}

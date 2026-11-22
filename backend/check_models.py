@@ -20,9 +20,9 @@ def main():
     for table_name in tables:
         print(f"- {table_name}")
 
-    if len(tables) != 12:
+    if len(tables) != 14:
         raise RuntimeError(
-            f"12 tables attendues, {len(tables)} trouvées."
+            f"14 tables attendues, {len(tables)} trouvées."
         )
 
 

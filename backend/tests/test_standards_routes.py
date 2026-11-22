@@ -94,3 +94,119 @@ def test_add_version_rejects_invalid_scoring_rules():
 
     assert response.status_code == 400
     assert response.json()["detail"] == "scoring_rules must be valid JSON"
+
+
+@pytest.mark.parametrize(
+    ("optional_fields", "expected_weight", "expected_blocking"),
+    [
+        ({}, None, None),
+        ({"weight": 20, "is_blocking": False}, 20, False),
+    ],
+)
+def test_replace_criteria_saves_with_and_without_optional_fields(
+    monkeypatch,
+    optional_fields,
+    expected_weight,
+    expected_blocking,
+):
+    app.dependency_overrides[get_db] = fake_db
+    app.dependency_overrides[require_admin] = lambda: fake_admin
+    saved_criterion = SimpleNamespace(
+        id=1,
+        standard_version_id=1,
+        code="PM",
+        label="Particulate matter",
+        operator="<=",
+        threshold_value=25,
+        unit="mg/Nm3",
+        comparison_basis="Daily average",
+        weight=expected_weight,
+        is_blocking=expected_blocking,
+    )
+    captured = {}
+
+    def replace(db, standard_id, version_number, criteria):
+        captured["criteria"] = criteria
+        return [saved_criterion]
+
+    monkeypatch.setattr(
+        standards_routes.standard_service,
+        "replace_validated_criteria",
+        replace,
+    )
+
+    criterion = {
+        "code": "PM",
+        "label": "Particulate matter",
+        "operator": "<=",
+        "threshold_value": 25,
+        "unit": "mg/Nm3",
+        "comparison_basis": "Daily average",
+        **optional_fields,
+    }
+    response = client.put(
+        "/api/standards/1/versions/1/criteria",
+        json={"criteria": [criterion]},
+    )
+
+    assert response.status_code == 200
+    assert captured["criteria"][0].weight == expected_weight
+    assert captured["criteria"][0].is_blocking is expected_blocking
+    expected_weight_json = (
+        None if expected_weight is None else str(expected_weight)
+    )
+    assert response.json()[0]["weight"] == expected_weight_json
+    assert response.json()[0]["is_blocking"] is expected_blocking
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "kwargs"),
+    [
+        ("get", "/api/standards/1/versions/1", {}),
+        ("get", "/api/standards/1/versions/1/pdf", {}),
+        (
+            "put",
+            "/api/standards/1/versions/1/criteria",
+            {"json": {"criteria": []}},
+        ),
+        (
+            "post",
+            "/api/agents/standards/1/versions/1/extract-criteria",
+            {},
+        ),
+        ("delete", "/api/standards/1", {}),
+    ],
+)
+def test_admin_workflow_routes_require_authentication(method, path, kwargs):
+    app.dependency_overrides[get_db] = fake_db
+
+    response = getattr(client, method)(path, **kwargs)
+
+    assert response.status_code == 401
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "kwargs"),
+    [
+        ("get", "/api/standards/1/versions/1", {}),
+        ("get", "/api/standards/1/versions/1/pdf", {}),
+        (
+            "put",
+            "/api/standards/1/versions/1/criteria",
+            {"json": {"criteria": []}},
+        ),
+        (
+            "post",
+            "/api/agents/standards/1/versions/1/extract-criteria",
+            {},
+        ),
+        ("delete", "/api/standards/1", {}),
+    ],
+)
+def test_admin_workflow_routes_reject_factory_role(method, path, kwargs):
+    app.dependency_overrides[get_db] = fake_db
+    app.dependency_overrides[get_current_user] = lambda: fake_factory
+
+    response = getattr(client, method)(path, **kwargs)
+
+    assert response.status_code == 403

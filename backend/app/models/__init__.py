@@ -10,3 +10,5 @@ from app.models.analysis import Analysis
 from app.models.agent_execution import AgentExecution
 from app.models.criterion_result import CriterionResult
 from app.models.decision import Decision
+from app.models.analysis_document import AnalysisDocument
+from app.models.application_status_history import ApplicationStatusHistory

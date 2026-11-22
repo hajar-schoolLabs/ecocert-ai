@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{# {% raw %}{% block sidebar_brand_url %}/admin/dashboard{% endblock %}{% endraw %} #}
+{% block sidebar_brand_url %}/{% endblock %}
+{% block sidebar_password_url %}/admin/password{% endblock %}
+
+{% block sidebar_navigation %}
+<a class="sidebar-link {{ 'active' if active_page == 'admin_dashboard' }}" href="/admin/dashboard">
+    <i class="bi bi-speedometer2" aria-hidden="true"></i> Dashboard
+</a>
+<a class="sidebar-link {{ 'active' if active_page == 'admin_standards' }}" href="/admin/standards">
+    <i class="bi bi-journal-text" aria-hidden="true"></i>
+    <span>Standards</span>
+</a>
+<a class="sidebar-link {{ 'active' if active_page == 'admin_requests' }}" href="/admin/requests">
+    <i class="bi bi-folder2-open" aria-hidden="true"></i>
+    <span>Requests</span>
+</a>
+{% endblock %}
+
+{% block page_scripts %}
+{% block admin_page_scripts %}{% endblock %}
+<script src="{{ url_for('static', path='js/admin.js') }}"></script>
+{% endblock %}

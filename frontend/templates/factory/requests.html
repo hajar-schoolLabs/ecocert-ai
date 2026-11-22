@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card">
+    <div class="card-body">
+        <div class="row g-2 mb-3">
+            <div class="col-md-4">
+                <label class="form-label small" for="status-filter">Status</label>
+                <select class="form-select" id="status-filter">
+                    <option value="">All statuses</option>
+                </select>
+            </div>
+            <div class="col-md-5">
+                <label class="form-label small" for="search-filter">Search a standard</label>
+                <input class="form-control" type="search" id="search-filter" placeholder="Standard name">
+            </div>
+            <div class="col-md-3 d-flex align-items-end justify-content-md-end">
+                <a class="btn btn-primary" href="/factory/requests/new"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New request</a>
+            </div>
+        </div>
+        <div id="requests-list"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block page_scripts %}
+<script src="{{ url_for('static', path='js/pages/requests.js') }}"></script>
+{% endblock %}

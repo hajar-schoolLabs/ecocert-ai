@@ -1,0 +1,39 @@
+{% extends "admin/base.html" %}
+
+{% block content %}
+<div class="card">
+    <div class="card-body">
+        <h2 class="card-title">Certification requests</h2>
+        <p class="text-secondary">Requests submitted by the factories. Drafts are not shown.</p>
+
+        <form class="row g-2 mb-4" id="requests-filters" novalidate>
+            <div class="col-md-5">
+                <label class="form-label" for="filter-search">Factory</label>
+                <input class="form-control" id="filter-search" type="search" maxlength="100"
+                       placeholder="Search by factory name">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" for="filter-status">Status</label>
+                <select class="form-select" id="filter-status">
+                    <option value="">All statuses</option>
+                    <option value="PENDING">Pending</option>
+                    <option value="PROCESSING">Analysis in progress</option>
+                    <option value="ANALYSIS_COMPLETED">Analysis completed</option>
+                    <option value="NEEDS_REVISION">Needs revision</option>
+                    <option value="ERROR">Error</option>
+                    <option value="CERTIFIED">Certified</option>
+                    <option value="CONDITIONALLY_CERTIFIED">Conditionally certified</option>
+                    <option value="REJECTED">Rejected</option>
+                    <option value="WITHDRAWN">Withdrawn</option>
+                    <option value="CANCELLED">Cancelled</option>
+                </select>
+            </div>
+        </form>
+
+        <div id="requests-list" aria-live="polite"></div>
+    </div>
+</div>
+{% endblock %}
+{% block admin_page_scripts %}
+<script src="{{ url_for('static', path='js/pages/admin-requests.js') }}"></script>
+{% endblock %}

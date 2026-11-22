@@ -1,0 +1,763 @@
+/* EcoCert AI design system: team palette applied on top of Bootstrap 5. */
+
+:root {
+  /* Greens */
+  --eco-green-950: #162a1c;
+  --eco-green-800: #234736;
+  --eco-green-700: #3c6751;
+  --eco-green-500: #5b8266;
+  --eco-green-400: #789e8a;
+
+  /* Browns and gold */
+  --eco-brown-900: #4a3121;
+  --eco-brown-700: #735239;
+  --eco-gold-500: #997857;
+  --eco-gold-300: #bba284;
+
+  /* Creams */
+  --eco-cream: #e4d9c4;
+  --eco-cream-soft: #f6f1e7; /* lighter tint, so white cards stand out */
+
+  /* Status tones: recognizable meanings, adapted to the palette */
+  --eco-success: #2f6b4a;
+  --eco-success-bg: #dbe8df;
+  --eco-warning: #7a5610;
+  --eco-warning-bg: #f4e5c4;
+  --eco-danger: #9b3d2a;
+  --eco-danger-bg: #f5ddd6;
+  --eco-neutral: #4a3121;
+  --eco-neutral-bg: #ebe3d4;
+
+  /* Bootstrap theme overrides */
+  --bs-primary: #234736;
+  --bs-primary-rgb: 35, 71, 54;
+  --bs-secondary: #735239;
+  --bs-secondary-rgb: 115, 82, 57;
+  --bs-success: #2f6b4a;
+  --bs-success-rgb: 47, 107, 74;
+  --bs-warning: #7a5610;
+  --bs-warning-rgb: 122, 86, 16;
+  --bs-danger: #9b3d2a;
+  --bs-danger-rgb: 155, 61, 42;
+  --bs-body-bg: var(--eco-cream-soft);
+  --bs-body-bg-rgb: 246, 241, 231;
+  --bs-body-color: var(--eco-green-950);
+  --bs-body-color-rgb: 22, 42, 28;
+  --bs-body-font-family: "Poppins", system-ui, sans-serif;
+  --bs-heading-color: var(--eco-green-950);
+  --bs-secondary-color: #5e4330;
+  --bs-link-color: var(--eco-green-800);
+  --bs-link-color-rgb: 35, 71, 54;
+  --bs-link-hover-color: var(--eco-green-700);
+  --bs-link-hover-color-rgb: 60, 103, 81;
+  --bs-border-color: #d9cfbb;
+  --bs-border-radius: 0.625rem;
+  --bs-border-radius-lg: 1rem;
+  --bs-focus-ring-color: rgba(60, 103, 81, 0.3);
+  --bs-form-valid-color: var(--eco-success);
+  --bs-form-valid-border-color: var(--eco-success);
+  --bs-form-invalid-color: var(--eco-danger);
+  --bs-form-invalid-border-color: var(--eco-danger);
+}
+
+/* Bootstrap buttons are compiled with their own variables, so they are set here. */
+.btn-primary {
+  --bs-btn-bg: var(--eco-green-800);
+  --bs-btn-border-color: var(--eco-green-800);
+  --bs-btn-hover-bg: var(--eco-green-700);
+  --bs-btn-hover-border-color: var(--eco-green-700);
+  --bs-btn-active-bg: var(--eco-green-950);
+  --bs-btn-active-border-color: var(--eco-green-950);
+  --bs-btn-disabled-bg: var(--eco-green-700);
+  --bs-btn-disabled-border-color: var(--eco-green-700);
+  --bs-btn-focus-shadow-rgb: 60, 103, 81;
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--eco-green-800);
+  --bs-btn-border-color: var(--eco-green-500);
+  --bs-btn-hover-bg: var(--eco-green-800);
+  --bs-btn-hover-border-color: var(--eco-green-800);
+  --bs-btn-active-bg: var(--eco-green-950);
+  --bs-btn-active-border-color: var(--eco-green-950);
+  --bs-btn-disabled-color: var(--eco-green-500);
+  --bs-btn-disabled-border-color: var(--eco-green-400);
+  --bs-btn-focus-shadow-rgb: 60, 103, 81;
+}
+
+.form-control,
+.form-select {
+  border-color: var(--eco-green-500);
+  background-color: #fff;
+}
+
+.form-control:disabled {
+  background-color: var(--eco-neutral-bg);
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--eco-green-700);
+  box-shadow: 0 0 0 0.2rem rgba(60, 103, 81, 0.25);
+}
+
+.form-check-input:checked {
+  background-color: var(--eco-green-800);
+  border-color: var(--eco-green-800);
+}
+
+.spinner-border {
+  color: var(--eco-green-700);
+}
+
+/* Page reveal: hidden until auth.js has confirmed the user may see the page. */
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+  visibility: hidden;
+}
+
+body.is-ready .app-shell {
+  visibility: visible;
+}
+
+/* Shown while auth.js waits for the server. */
+.page-loader {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+body.is-ready .page-loader {
+  display: none;
+}
+
+/* Sidebar */
+.sidebar {
+  --bs-offcanvas-bg: var(--eco-green-950);
+  --bs-offcanvas-color: var(--eco-cream);
+  --bs-offcanvas-width: 16rem;
+  /* !important because Bootstrap forces .offcanvas-lg transparent on large screens. */
+  background-color: var(--eco-green-950) !important;
+  color: var(--eco-cream);
+}
+
+@media (min-width: 992px) {
+  .sidebar {
+    position: sticky;
+    top: 0;
+    flex: 0 0 16rem;
+    width: 16rem;
+    height: 100vh;
+  }
+}
+
+.sidebar-inner {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 1.5rem 1rem;
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin-bottom: 2rem;
+  padding: 0 0.5rem;
+  color: var(--eco-cream);
+  font-size: 1.125rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.sidebar-brand img {
+  width: 2.25rem;
+  height: 2.25rem;
+  object-fit: contain;
+}
+
+.sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.25rem;
+  padding: 0.625rem 0.75rem;
+  border-left: 4px solid transparent;
+  border-radius: 0.5rem;
+  color: var(--eco-cream);
+  font-size: 0.9375rem;
+  text-decoration: none;
+}
+
+.sidebar-link:hover {
+  background-color: rgba(228, 217, 196, 0.1);
+  color: #fff;
+}
+
+/* The gold is a bar and a tint: text directly on #997857 would fail WCAG AA. */
+.sidebar-link.active {
+  border-left-color: var(--eco-gold-500);
+  background-color: rgba(153, 120, 87, 0.3);
+  color: #fff;
+  font-weight: 500;
+}
+
+.sidebar-footer {
+  margin-top: auto;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(228, 217, 196, 0.2);
+}
+
+.sidebar-footer .btn-link {
+  width: 100%;
+  border-top: 0;
+  background: none;
+  text-align: left;
+}
+
+/* Header and main area */
+.app-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem 2rem;
+  background-color: #fff;
+  box-shadow: 0 1px 3px rgba(22, 42, 28, 0.08);
+}
+
+.app-header img {
+  width: 2rem;
+  height: 2rem;
+  object-fit: contain;
+}
+
+.app-content {
+  flex: 1;
+  width: 100%;
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 2rem;
+}
+
+@media (max-width: 575.98px) {
+  .app-header,
+  .app-content {
+    padding: 1rem;
+  }
+}
+
+/* Cards */
+.card {
+  --bs-card-border-width: 0;
+  --bs-card-border-radius: 1rem;
+  --bs-card-bg: #fff;
+  box-shadow: 0 2px 8px rgba(22, 42, 28, 0.07);
+}
+
+.card-title {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.stat-card .stat-value {
+  color: var(--eco-green-800);
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.stat-card .stat-label {
+  color: var(--bs-secondary-color);
+  font-size: 0.875rem;
+}
+
+/* Tables */
+.table {
+  --bs-table-bg: transparent;
+  margin-bottom: 0;
+}
+
+.table > thead th {
+  color: var(--bs-secondary-color);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+/* Status badges: shared by requests, agents, documents and criteria */
+.status-badge {
+  display: inline-block;
+  padding: 0.25rem 0.625rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.status-neutral {
+  background-color: var(--eco-neutral-bg);
+  color: var(--eco-neutral);
+}
+
+.status-success {
+  background-color: var(--eco-success-bg);
+  color: #1f5138;
+}
+
+/* Orange: conditional outcomes and corrections. Text keeps WCAG AA on its tint. */
+.status-warning {
+  background-color: #fbe3cc;
+  color: #7a3a0a;
+}
+
+/* In progress: an outline, so it never reads as a final green result. */
+.status-info {
+  background-color: #fff;
+  box-shadow: inset 0 0 0 1px var(--eco-green-400);
+  color: var(--eco-green-800);
+}
+
+/* Gray: requests closed by the factory (cancelled, withdrawn). */
+.status-muted {
+  background-color: #ebebe8;
+  color: #4f4f4a;
+}
+
+/* A dot in the badge color makes statuses easy to scan in long lists. */
+.status-badge::before {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.375rem;
+  border-radius: 50%;
+  background-color: currentColor;
+  content: "";
+  vertical-align: 0.05rem;
+}
+
+.status-danger {
+  background-color: var(--eco-danger-bg);
+  color: #7a2a1b;
+}
+
+/* Loading, empty and error states */
+.state-box {
+  padding: 2.5rem 1rem;
+  color: var(--bs-secondary-color);
+  text-align: center;
+}
+
+.state-box .bi {
+  display: block;
+  margin-bottom: 0.5rem;
+  color: var(--eco-green-500);
+  font-size: 2rem;
+}
+
+.state-box.state-error .bi {
+  color: var(--eco-danger);
+}
+
+/* Login and register pages */
+.auth-page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 2rem 1rem;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 28rem;
+}
+
+.auth-card.auth-card-wide {
+  max-width: 44rem;
+}
+
+.auth-logo-link {
+  display: block;
+  width: fit-content;
+  margin-inline: auto;
+}
+
+/* The logo size was lost when .auth-logo became .auth-logo-link: the image then
+   showed at its full size and went out of the card. The link stays centred above. */
+.auth-logo {
+  display: block;
+  width: 12rem;
+  max-width: 70%;
+  height: auto;
+  margin: 0 auto 1.5rem;
+}
+
+.auth-logo-link .auth-logo {
+  max-width: 100%;
+}
+
+/* Card and footer stacked, centred in the page */
+.auth-page {
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+/* Change password page: a form reads better narrow than full width */
+.password-card {
+  max-width: 36rem;
+}
+
+/* "Password" label with the "Forgot password?" link on the same line */
+.auth-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.auth-label-row a {
+  font-size: 0.875rem;
+}
+
+.auth-footer {
+  color: var(--bs-secondary-color);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.auth-footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 1.25rem;
+  margin-bottom: 0.35rem;
+}
+
+.auth-footer a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.auth-footer a:hover,
+.auth-footer a:focus-visible {
+  color: var(--eco-green-800);
+  text-decoration: underline;
+}
+
+/* New request: selectable standards */
+.standard-option {
+  display: block;
+  height: 100%;
+  padding: 1.25rem;
+  border: 2px solid var(--bs-border-color);
+  border-radius: 1rem;
+  background-color: #fff;
+  cursor: pointer;
+}
+
+.standard-option:hover {
+  border-color: var(--eco-green-400);
+}
+
+.btn-check:checked + .standard-option {
+  border-color: var(--eco-green-800);
+  box-shadow: 0 0 0 1px var(--eco-green-800);
+}
+
+.btn-check:focus-visible + .standard-option {
+  outline: 3px solid var(--eco-green-500);
+  outline-offset: 2px;
+}
+
+/* Agent progress */
+.agent-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent-step {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 0;
+  border-bottom: 1px solid var(--bs-border-color);
+}
+
+.agent-step:last-child {
+  border-bottom: 0;
+}
+
+.agent-step-number {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background-color: var(--eco-neutral-bg);
+  color: var(--eco-neutral);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.agent-step.is-processing .agent-step-number {
+  background-color: var(--eco-warning-bg);
+  color: #5f420a;
+}
+
+.agent-step.is-completed .agent-step-number {
+  background-color: var(--eco-green-800);
+  color: #fff;
+}
+
+.agent-step.is-error .agent-step-number {
+  background-color: var(--eco-danger);
+  color: #fff;
+}
+
+.agent-step-name {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Results */
+.score-value {
+  color: var(--eco-green-800);
+  font-size: 3.5rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.chart-box {
+  position: relative;
+  height: 20rem;
+}
+
+.criterion-blocking td {
+  background-color: var(--eco-danger-bg);
+}
+
+.blocking-tag {
+  color: #7a2a1b;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+/* Keyboard users can see which upload button has focus. */
+.upload-button:has(input:focus-visible) {
+  outline: 3px solid var(--eco-green-500);
+  outline-offset: 2px;
+}
+
+/* Request summary card: title, status, lifecycle bar, message and actions together. */
+.request-summary .card-body {
+  padding: 1.5rem;
+}
+
+.request-summary .alert {
+  margin-bottom: 0;
+}
+
+.request-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--bs-border-color);
+}
+
+.request-actions .actions-spacer {
+  flex: 1;
+}
+
+.request-note {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin-top: 1rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.875rem;
+}
+
+/* Request lifecycle: six-step bar (README 12, section 1.6) */
+.lifecycle-bar {
+  display: flex;
+  margin: 0;
+  padding: 0.5rem 0;
+  list-style: none;
+}
+
+.lifecycle-step {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  padding: 0 0.25rem;
+  text-align: center;
+}
+
+/* The line joining a step to the previous one. */
+.lifecycle-step + .lifecycle-step::before {
+  position: absolute;
+  top: 1.125rem;
+  right: 50%;
+  left: -50%;
+  height: 3px;
+  border-radius: 3px;
+  background-color: var(--eco-neutral-bg);
+  content: "";
+}
+
+.lifecycle-step.is-done::before,
+.lifecycle-step.is-current::before,
+.lifecycle-step.is-error::before {
+  background-color: var(--eco-green-700);
+}
+
+.lifecycle-dot {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background-color: var(--eco-neutral-bg);
+  color: var(--eco-neutral);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.lifecycle-step.is-done .lifecycle-dot {
+  background-color: var(--eco-green-800);
+  color: #fff;
+}
+
+.lifecycle-step.is-current .lifecycle-dot {
+  background-color: #fff;
+  box-shadow: 0 0 0 3px var(--eco-green-700), 0 0 0 7px rgba(120, 158, 138, 0.25);
+  color: var(--eco-green-800);
+}
+
+.lifecycle-step.is-error .lifecycle-dot {
+  background-color: var(--eco-danger);
+  color: #fff;
+}
+
+.lifecycle-step.is-stopped .lifecycle-dot {
+  background-color: #6b6b66;
+  color: #fff;
+}
+
+.lifecycle-label {
+  color: var(--bs-secondary-color);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+
+.lifecycle-step[aria-current] .lifecycle-label {
+  color: var(--bs-body-color);
+  font-weight: 600;
+}
+
+/* Sub-detail of the highlighted step, such as the running agent. */
+.lifecycle-detail {
+  max-width: 100%;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background-color: var(--eco-cream-soft);
+  color: var(--eco-brown-700);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.lifecycle-step.is-error .lifecycle-detail {
+  background-color: var(--eco-danger-bg);
+  color: #7a2a1b;
+}
+
+/* On phones, only the highlighted step keeps its label so the bar fits. */
+@media (max-width: 575.98px) {
+  .lifecycle-step:not([aria-current]) .lifecycle-label {
+    display: none;
+  }
+
+  .lifecycle-dot {
+    width: 1.875rem;
+    height: 1.875rem;
+  }
+
+  .lifecycle-step + .lifecycle-step::before {
+    top: 0.9375rem;
+  }
+}
+
+/* Compact progress for tables */
+.lifecycle-mini {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 7rem;
+}
+
+.mini-track {
+  display: flex;
+  gap: 3px;
+}
+
+.mini-segment {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background-color: var(--eco-neutral-bg);
+}
+
+.mini-segment.is-done {
+  background-color: var(--eco-green-700);
+}
+
+.mini-segment.is-current {
+  background-color: var(--eco-green-400);
+}
+
+.mini-segment.is-error {
+  background-color: var(--eco-danger);
+}
+
+.mini-segment.is-stopped {
+  background-color: #6b6b66;
+}
+
+/* Dashboard counters */
+.stat-card .card-body {
+  display: flex;
+  gap: 0.875rem;
+  align-items: center;
+}
+
+.stat-icon {
+  display: flex;
+  flex: 0 0 2.75rem;
+  align-items: center;
+  justify-content: center;
+  height: 2.75rem;
+  border-radius: 0.75rem;
+  font-size: 1.25rem;
+}

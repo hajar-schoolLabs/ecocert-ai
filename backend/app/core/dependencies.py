@@ -60,3 +60,19 @@ def require_factory(user=Depends(get_current_user)):
             detail="Factory access required",
         )
     return user
+
+
+def get_current_factory(
+    user=Depends(require_factory),
+    db: Session = Depends(get_db),
+):
+    """Return the factory of the current user. Every route uses it to stay on its own data."""
+    from app.models.factory import Factory  # local import to avoid circular
+
+    factory = db.query(Factory).filter(Factory.user_id == user.id).first()
+    if not factory:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Factory profile not found",
+        )
+    return factory

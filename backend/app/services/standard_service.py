@@ -1,15 +1,24 @@
 """Business logic for Standards and StandardVersions."""
+import logging
 import os
 import uuid
+from pathlib import Path, PureWindowsPath
 from typing import List, Optional
 
 from fastapi import HTTPException, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.models.application import Application
+from app.models.criterion import Criterion
+from app.models.criterion_result import CriterionResult
 from app.models.enums import StandardStatus
+from app.models.required_document import RequiredDocument
 from app.models.standard import Standard
 from app.models.standard_version import StandardVersion
+from app.schemas.criterion import CriterionInput
+
+logger = logging.getLogger(__name__)
 
 
 # ─── Allowed upload extensions ───
@@ -98,18 +107,194 @@ def update_standard(db: Session, standard_id: int, payload) -> Standard:
 
 
 def delete_standard(db: Session, standard_id: int) -> None:
-    """Delete a Standard only if ALL its versions are still in DRAFT."""
+    """Delete an unused draft standard and only its unreferenced PDF files."""
     s = get_standard(db, standard_id)
-    non_draft_versions = [
-        v for v in s.versions if v.status != StandardStatus.DRAFT
-    ]
-    if non_draft_versions:
+    versions = (
+        db.query(StandardVersion)
+        .filter(StandardVersion.standard_id == standard_id)
+        .all()
+    )
+    if any(version.status != StandardStatus.DRAFT for version in versions):
         raise HTTPException(
             status_code=409,
-            detail="Cannot delete: at least one version is published or closed",
+            detail=(
+                "Suppression refusée : au moins une version n’est pas en "
+                "brouillon."
+            ),
         )
-    db.delete(s)
-    db.commit()
+
+    version_ids = [version.id for version in versions]
+    if version_ids and db.query(Application.id).filter(
+        Application.standard_version_id.in_(version_ids)
+    ).first():
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "Suppression refusée : une ou plusieurs demandes "
+                "référencent une version de cette norme."
+            ),
+        )
+
+    criterion_ids = []
+    if version_ids:
+        criterion_ids = [
+            row[0]
+            for row in db.query(Criterion.id)
+            .filter(Criterion.standard_version_id.in_(version_ids))
+            .all()
+        ]
+    if criterion_ids and db.query(CriterionResult.id).filter(
+        CriterionResult.criterion_id.in_(criterion_ids)
+    ).first():
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "Suppression refusée : des résultats d’analyse référencent "
+                "les critères de cette norme."
+            ),
+        )
+
+    pdf_files = {
+        version.source_document_key: _stored_pdf_path(version.source_document_key)
+        for version in versions
+        if version.source_document_key
+    }
+
+    try:
+        if version_ids:
+            db.query(RequiredDocument).filter(
+                RequiredDocument.standard_version_id.in_(version_ids)
+            ).delete(synchronize_session=False)
+            db.query(Criterion).filter(
+                Criterion.standard_version_id.in_(version_ids)
+            ).delete(synchronize_session=False)
+            db.query(StandardVersion).filter(
+                StandardVersion.id.in_(version_ids)
+            ).delete(synchronize_session=False)
+        db.delete(s)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+    failed_files = []
+    for key, path in pdf_files.items():
+        still_referenced = (
+            db.query(StandardVersion.id)
+            .filter(StandardVersion.source_document_key == key)
+            .first()
+        )
+        if still_referenced or not path.exists():
+            continue
+        try:
+            path.unlink()
+        except OSError:
+            logger.exception("Could not remove unreferenced standard PDF %s", key)
+            failed_files.append(key)
+
+    if failed_files:
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                "La norme a été supprimée, mais le nettoyage d’un ou "
+                "plusieurs PDF a échoué. Vérifiez le stockage."
+            ),
+        )
+
+
+def get_standard_version(
+    db: Session, standard_id: int, version_number: int
+) -> StandardVersion:
+    version = (
+        db.query(StandardVersion)
+        .filter(
+            StandardVersion.standard_id == standard_id,
+            StandardVersion.version_number == version_number,
+        )
+        .first()
+    )
+    if not version:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Version {version_number} introuvable pour la norme {standard_id}.",
+        )
+    return version
+
+
+def get_standard_version_pdf_path(
+    db: Session, standard_id: int, version_number: int
+) -> Path:
+    version = get_standard_version(db, standard_id, version_number)
+    if not version.source_document_key:
+        raise HTTPException(
+            status_code=404,
+            detail="Aucun PDF original n’est associé à cette version.",
+        )
+    path = _stored_pdf_path(version.source_document_key)
+    if path.is_symlink() or not path.is_file():
+        raise HTTPException(
+            status_code=404,
+            detail="Le PDF original de cette version est introuvable.",
+        )
+    return path
+
+
+def replace_validated_criteria(
+    db: Session,
+    standard_id: int,
+    version_number: int,
+    criteria: List[CriterionInput],
+) -> List[Criterion]:
+    version = get_standard_version(db, standard_id, version_number)
+    if version.status != StandardStatus.DRAFT:
+        raise HTTPException(
+            status_code=409,
+            detail="Les critères d’une version publiée ou clôturée ne peuvent pas être modifiés.",
+        )
+    if not version.extracted_criteria:
+        raise HTTPException(
+            status_code=409,
+            detail="Lancez d’abord l’extraction avant de valider les critères.",
+        )
+
+    existing_ids = [
+        row[0]
+        for row in db.query(Criterion.id)
+        .filter(Criterion.standard_version_id == version.id)
+        .all()
+    ]
+    if existing_ids and db.query(CriterionResult.id).filter(
+        CriterionResult.criterion_id.in_(existing_ids)
+    ).first():
+        raise HTTPException(
+            status_code=409,
+            detail="Ces critères sont déjà référencés par des résultats d’analyse.",
+        )
+
+    try:
+        db.query(Criterion).filter(
+            Criterion.standard_version_id == version.id
+        ).delete(synchronize_session=False)
+        db.add_all(
+            [
+                Criterion(
+                    standard_version_id=version.id,
+                    **criterion.model_dump(),
+                )
+                for criterion in criteria
+            ]
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+    return (
+        db.query(Criterion)
+        .filter(Criterion.standard_version_id == version.id)
+        .order_by(Criterion.id)
+        .all()
+    )
 
 
 # ─── StandardVersion operations ───
@@ -216,3 +401,36 @@ def _remove_file(key: str) -> None:
         os.remove(os.path.join(settings.UPLOAD_DIR, key))
     except FileNotFoundError:
         pass
+
+
+def _stored_pdf_path(key: str) -> Path:
+    relative_path = Path(key)
+    windows_path = PureWindowsPath(key)
+    if (
+        relative_path.is_absolute()
+        or windows_path.is_absolute()
+        or ".." in relative_path.parts
+        or ".." in windows_path.parts
+    ):
+        raise HTTPException(
+            status_code=500,
+            detail="Le chemin du PDF enregistré est invalide.",
+        )
+
+    storage_root = Path(settings.UPLOAD_DIR).resolve()
+    file_path = storage_root / relative_path
+    resolved_path = file_path.resolve()
+    if os.path.commonpath((str(storage_root), str(resolved_path))) != str(storage_root):
+        raise HTTPException(
+            status_code=500,
+            detail="Le chemin du PDF enregistré sort du stockage autorisé.",
+        )
+    current_path = storage_root
+    for part in relative_path.parts:
+        current_path = current_path / part
+        if current_path.is_symlink():
+            raise HTTPException(
+                status_code=500,
+                detail="Le chemin du PDF enregistré contient un lien symbolique.",
+            )
+    return file_path

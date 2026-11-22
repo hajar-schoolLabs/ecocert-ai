@@ -23,7 +23,6 @@ class Decision(Base):
         Integer,
         ForeignKey("application.id", ondelete="RESTRICT"),
         nullable=False,
-        unique=True,
     )
 
     analysis_id = Column(
@@ -56,8 +55,9 @@ class Decision(Base):
 
     application = relationship(
         "Application",
-        back_populates="decision",
+        back_populates="decisions",
     )
+    
 
     analysis = relationship(
         "Analysis",

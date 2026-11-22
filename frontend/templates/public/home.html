@@ -1,0 +1,93 @@
+{% extends "public/base.html" %}
+{% from "public/_icons.html" import icon %}
+
+{% block content %}
+<section class="hero">
+  <div class="container hero-grid">
+    <div class="hero-text">
+      <p class="eyebrow">Industrial eco-certification</p>
+      <h1>Cleaner factories, transparent certification</h1>
+      <p class="lead">
+        EcoCert assesses industrial emissions from verified documents, then publishes the directory of
+        certified factories. Browse the standards and find compliant factories.
+      </p>
+      <div class="hero-actions">
+        <a href="/usines" class="btn btn-peach">View certified factories {{ icon('arrow-right', 16) }}</a>
+        <a href="/standards" class="btn btn-outline">Explore the standards</a>
+      </div>
+    </div>
+    <div class="hero-art">
+      <img class="hero-img" src="{{ url_for('static', path='images/imgusine.jpg') }}"
+           alt="Industrial plant with chimneys" width="1200" height="800">
+    </div>
+  </div>
+</section>
+
+{% if error %}
+<div class="container section-tight">
+  <div class="state state-error" role="alert">
+    {{ icon('alert', 28) }}
+    <p>Unable to reach the API. The figures are not available right now.</p>
+  </div>
+</div>
+{% endif %}
+
+<section class="container section" aria-labelledby="how">
+  <div class="panel reveal">
+    <h2 id="how">How it works</h2>
+    <ol class="steps">
+      <li>
+        <span class="step-icon">{{ icon('upload', 22) }}</span>
+        <h3>1. Request submission</h3>
+        <p>The factory chooses a standard and uploads its 4 documents.</p>
+      </li>
+      <li>
+        <span class="step-icon">{{ icon('bot', 22) }}</span>
+        <h3>2. Analysis by AI agents</h3>
+        <p>Five agents extract the emissions, verify the documents and compute a score.</p>
+      </li>
+      <li>
+        <span class="step-icon">{{ icon('shield-check', 22) }}</span>
+        <h3>3. Cross-checking</h3>
+        <p>Declared values are compared with the sensors, the permit and the inspection.</p>
+      </li>
+      <li>
+        <span class="step-icon">{{ icon('badge-check', 22) }}</span>
+        <h3>4. Human decision</h3>
+        <p>A certifier approves the certification. The AI recommends, the human decides.</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section class="container section-bottom" aria-label="At a glance">
+  <div class="cards">
+    <a href="/standards" class="card card-leaf reveal">
+      <p class="card-number">{{ nb_standards if nb_standards is not none else '—' }}</p>
+      <h3>Published standards</h3>
+      <p>Thresholds per pollutant and required documents for each label.</p>
+    </a>
+    <a href="/usines" class="card card-brown reveal">
+      <p class="card-number">{{ nb_factories if nb_factories is not none else '—' }}</p>
+      <h3>Certified factories</h3>
+      <p>Search by name, sector or country.</p>
+    </a>
+    <div class="card card-sand reveal">
+      <h3>Human decision</h3>
+      <p>Every certification is approved by a certifier. The AI score remains a decision aid.</p>
+    </div>
+    <div class="card card-dark reveal">
+      <h3>Explainable analysis</h3>
+      <p>Score out of 100 computed from emissions, thresholds and document consistency.</p>
+    </div>
+    <div class="card card-teal reveal">
+      <h3>4 verified documents</h3>
+      <p>Emissions report, permit, sensor data and inspection report.</p>
+    </div>
+    <div class="card card-leaf reveal">
+      <h3>Limited public data</h3>
+      <p>Only the name, sector, country, standard, score and date are published.</p>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -5,11 +5,15 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
-from app.core.database import Base, engine
-from app.api.routes import auth, demandes, standards
+# from app.core.database import Base, engine
+from app.api.routes import agents, applications, auth, demandes, factories, public, standards, admin_applications
 
-# Create tables (dev only - use Alembic in production)
-Base.metadata.create_all(bind=engine)
+# The database schema is managed by Alembic only. create_all made the tables
+# before the migrations ran, so "alembic upgrade head" then failed with
+# "type user_role already exists". The container now runs the migrations at
+# startup (see backend/Dockerfile). Kept, commented, for reference:
+# # Create tables (dev only - use Alembic in production)
+# Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -30,14 +34,17 @@ app.add_middleware(
 
 # ─── Always-on routes ───
 app.include_router(auth.router, prefix="/api/auth", tags=["Auth"])
+app.include_router(factories.router, prefix="/api/factories", tags=["Factories"])
+# /api/standards/published must be registered BEFORE standards.router,
+# otherwise "/{standard_id}" catches "published" and answers 422.
+app.include_router(applications.standards_router, prefix="/api/standards", tags=["Standards (factory)"])
 app.include_router(standards.router, prefix="/api/standards", tags=["Standards"])
+app.include_router(applications.applications_router, prefix="/api/applications", tags=["Applications"])
 app.include_router(demandes.router, prefix="/api/demandes", tags=["Demandes"])
 
-# ─── AI routes (only if AI_ENABLED=true) ───
-if settings.AI_ENABLED:
-    from app.api.routes import agents
-    app.include_router(agents.router, prefix="/api/agents", tags=["Agents IA"])
-
+app.include_router(agents.router, prefix="/api/agents", tags=["Agents IA"])
+app.include_router(public.router, prefix="/api/public", tags=["Public"])
+app.include_router(admin_applications.router, prefix="/api/admin/applications", tags=["Admin: applications"])
 
 @app.get("/", tags=["Health"])
 def health():
@@ -52,3 +59,5 @@ def health():
 @app.get("/api/stats", tags=["Health"])
 def stats():
     return {"standards": 0, "demandes": 0, "certified": 0}
+
+
