@@ -2,7 +2,7 @@
 
 The lines are copied from the public annual reports of Padeswood Cement Works
 (Hanson Cement, permit EPR/BL1096IB), as pdfplumber returns them. The PDFs
-are not in the repository (see real_test_data/README.md).
+are in test_data/real/padeswood_cement_works/ (see test_data/real/README.md).
 """
 from app.agents.agent_2_emission import (
     _from_limit_mean_rows, _from_pollutant_blocks, _identification, extract_emission_report,
