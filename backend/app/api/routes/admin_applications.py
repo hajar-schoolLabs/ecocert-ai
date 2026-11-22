@@ -6,20 +6,25 @@ Montage dans main.py :
 
   GET /api/admin/applications?status=&q=   demandes envoyées (les brouillons ne sont jamais visibles), plus récentes d'abord
   GET /api/admin/applications/{id}         détail : usine, standard, documents actifs, historique des statuts
+  POST /api/admin/applications/{id}/decision   decision of the admin after the analysis (decision_service)
 
-Lecture seule. Réservé au rôle ADMIN (require_admin). Pas de téléchargement de fichier ici.
+Lecture seule (sauf la décision). Réservé au rôle ADMIN (require_admin). Pas de téléchargement de fichier ici.
 """
 import json
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.database import get_db
 from app.core.dependencies import require_admin
 from app.models.analysis import Analysis
 from app.models.application import Application
-from app.models.enums import AgentCode
+from app.models.enums import AgentCode, DecisionStatus
+from app.models.user import User
+from app.services import decision_service
 from app.models.enums import ApplicationStatus as AS
 from app.models.standard_version import StandardVersion
 
@@ -68,7 +73,8 @@ def get_application(application_id: int, db: Session = Depends(get_db)):
         db.query(Application)
         # .options(*_load(), selectinload(Application.status_history))
         .options(*_load(), selectinload(Application.status_history),
-                 selectinload(Application.analyses).selectinload(Analysis.agent_executions))
+                 selectinload(Application.analyses).selectinload(Analysis.agent_executions),
+                 selectinload(Application.analyses).selectinload(Analysis.decision))
         .filter(Application.id == application_id, Application.status != AS.DRAFT)
         .first()
     )
@@ -124,4 +130,34 @@ def _latest_analysis(a: Application) -> dict | None:
             for code in AGENT_ORDER if code in executions
         ],
         "report": report,
+        # The admin decision taken on this analysis, if any
+        "decision": _decision(analysis),
     }
+
+
+def _decision(analysis: Analysis) -> dict | None:
+    row = analysis.decision
+    if row is None:
+        return None
+    return {"decision": row.decision, "justification": row.justification,
+            "decided_at": row.decided_at, "valid_until": row.valid_until}
+
+
+class DecisionIn(BaseModel):
+    decision: DecisionStatus
+    justification: str = Field(min_length=10, max_length=2000)
+    valid_until: date | None = None
+
+
+@router.post("/{application_id}/decision", status_code=201)
+def take_decision(
+    application_id: int,
+    body: DecisionIn,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """The admin certifies, certifies with conditions, rejects, or asks for corrections."""
+    row = decision_service.decide(db, application_id, admin.id, body.decision,
+                                  body.justification, body.valid_until)
+    return {"decision": row.decision, "justification": row.justification,
+            "decided_at": row.decided_at, "valid_until": row.valid_until}
