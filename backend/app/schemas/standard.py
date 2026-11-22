@@ -1,7 +1,7 @@
 """Pydantic schemas for Standard and StandardVersion."""
 from datetime import datetime
 from typing import List, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.enums import StandardStatus
 from app.schemas.criterion import CriterionRead
@@ -26,13 +26,12 @@ class StandardUpdate(BaseModel):
 
 
 class StandardRead(StandardBase):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     created_by: int
     created_at: datetime
     versions: List["StandardVersionRead"] = []
-
-    class Config:
-        from_attributes = True
 
 
 # ─── StandardVersion ───
@@ -44,6 +43,8 @@ class StandardVersionCreate(BaseModel):
 
 
 class StandardVersionRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     standard_id: int
     version_number: int
@@ -54,9 +55,6 @@ class StandardVersionRead(BaseModel):
     validated_by: Optional[int] = None
     published_at: Optional[datetime] = None
     created_at: datetime
-
-    class Config:
-        from_attributes = True
 
 
 class StandardVersionDetailRead(StandardVersionRead):

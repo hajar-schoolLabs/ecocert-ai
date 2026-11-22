@@ -1,5 +1,6 @@
-"""Service layer: links Agent 1 to DB (read PDF, store extracted_criteria)."""
+"""Service layer: links Agent 1 to DB and stores extracted criteria."""
 import os
+from typing import Any
 
 import pdfplumber
 from loguru import logger
@@ -25,8 +26,12 @@ def _extract_pdf_text(pdf_path: str, max_pages: int = 30) -> str:
             if i + 1 >= max_pages:
                 break
 
-    full_text = "\n\n".join(text_parts)
+    full_text = "\n\n".join(text_parts).strip()
     logger.info(f"   Extracted {len(full_text)} characters")
+    if len(full_text) < 50:
+        raise ValueError(
+            "Document contains no extractable text (scanned PDF? OCR is not supported)."
+        )
     return full_text
 
 
@@ -39,6 +44,7 @@ def execute_agent_1_for_version(
     2. Extract text with pdfplumber
     3. Call Agent 1 (LLM)
     4. Store result in StandardVersion.extracted_criteria
+    5. Save only the extracted standard criteria
     """
     # 1. Find the version
     version = (
@@ -70,7 +76,11 @@ def execute_agent_1_for_version(
 
     # 5. Store in DB
     version.extracted_criteria = criteria.to_db_format()
-    db.commit()
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
 
     logger.info(f"Stored extracted_criteria in DB for version {version.id}")
     return criteria.to_db_format()
