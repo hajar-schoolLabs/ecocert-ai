@@ -5,6 +5,7 @@ application FastAPI avec `app.include_router(public_router)`.
 Les gabarits Jinja2 sont dans templates/public/.
 """
 
+import os
 from pathlib import Path
 
 from fastapi import APIRouter, Request
@@ -46,6 +47,8 @@ templates.env.globals["DOCUMENT_LABELS"] = DOCUMENT_LABELS
 templates.env.globals["THRESHOLD_UNIT"] = "mg/Nm\u00b3"  # to confirm with the teacher
 templates.env.globals["USE_MOCK"] = data.USE_MOCK
 templates.env.globals["APP_URL"] = "/login"  # espace connecté : la page de connexion redirige selon le rôle
+# API address for the browser: the header checks if the visitor is already signed in
+templates.env.globals["BROWSER_API_URL"] = os.getenv("BROWSER_API_URL", "http://localhost:8000")
 router = APIRouter()
 
 

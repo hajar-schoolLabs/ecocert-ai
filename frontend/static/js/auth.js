@@ -77,9 +77,30 @@ const Auth = (() => {
     loadPage(user);
   }
 
+  /**
+   * For the sign-in pages: a user who is still signed in goes straight to their space,
+   * so coming back from the public site never asks for the password again.
+   * An expired token is cleared by api.js, and the sign-in form stays.
+   */
+  async function redirectIfSignedIn() {
+    if (!TokenStore.get()) return false;
+    try {
+      const user = await API.getMe();
+      const destination = ROLE_HOME[user.role];
+      if (destination) {
+        window.location.replace(destination);
+        return true;
+      }
+    } catch {
+      // Server unreachable or token refused: the user signs in normally
+    }
+    return false;
+  }
+
   return {
     signIn,
     logout,
+    redirectIfSignedIn,
     protectPage: (loadPage) => protectPage(loadPage, FACTORY_ROLE),
     protectAdminPage: (loadPage) => protectPage(loadPage, ADMIN_ROLE),
   };
