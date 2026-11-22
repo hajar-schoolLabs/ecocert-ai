@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 
-{% block sidebar_brand_url %}/admin/dashboard{% endblock %}
+{# {% raw %}{% block sidebar_brand_url %}/admin/dashboard{% endblock %}{% endraw %} #}
+{% block sidebar_brand_url %}/{% endblock %}
+{% block sidebar_password_url %}/admin/password{% endblock %}
 
 {% block sidebar_navigation %}
 <a class="sidebar-link {{ 'active' if active_page == 'admin_dashboard' }}" href="/admin/dashboard">

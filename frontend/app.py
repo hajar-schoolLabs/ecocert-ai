@@ -58,6 +58,39 @@ async def register(request: Request):
     )
 
 
+@app.get("/forgot-password", response_class=HTMLResponse)
+async def forgot_password(request: Request):
+    return render_factory(request, "forgot_password.html", "Forgot password")
+
+
+@app.get("/reset-password", response_class=HTMLResponse)
+async def reset_password(request: Request):
+    """Opened from the emailed link; the token is read by the page script."""
+    return render_factory(request, "reset_password.html", "Reset password")
+
+
+FACTORY_PASSWORD_RULE = "At least 8 characters."
+ADMIN_PASSWORD_RULE = (
+    "At least 12 characters, with an upper case letter, a lower case letter, a digit and a symbol."
+)
+
+
+@app.get("/admin/password", response_class=HTMLResponse)
+async def admin_password(request: Request):
+    return render_factory(
+        request, "admin/password.html", "Change password",
+        active_page="password", password_rule=ADMIN_PASSWORD_RULE,
+    )
+
+
+@app.get("/factory/password", response_class=HTMLResponse)
+async def factory_password(request: Request):
+    return render_factory(
+        request, "factory/password.html", "Change password",
+        active_page="password", password_rule=FACTORY_PASSWORD_RULE,
+    )
+
+
 @app.get("/admin", include_in_schema=False)
 async def admin_root():
     return RedirectResponse(url="/admin/dashboard", status_code=303)
