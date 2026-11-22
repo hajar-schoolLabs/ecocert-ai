@@ -1,0 +1,253 @@
+"""End-to-end test of the analysis pipeline (orchestrator), on the ecocert_test database.
+
+Agents 2, 3 and 4 run for real on the Atlas Cement files in tests/fixtures.
+Only Ollama is replaced:
+- Agent 3: the fake gives the facts a model would read in the permit and the
+  inspection report, with quotes copied from the PDF text (Agent 3 checks them);
+- Agent 5: the fake answers like the model, with a whole-number score.
+"""
+import asyncio
+import hashlib
+import json
+import re
+import shutil
+from datetime import date, datetime, timezone
+from pathlib import Path
+
+import pytest
+
+from app.agents import agent_3_verif, agent_5_report
+from app.agents.output_schemas.agent_3_schema import ExtractedDocumentFacts
+from app.core.config import settings
+from app.core.security import hash_password
+from app.models.agent_execution import AgentExecution
+from app.models.analysis import Analysis
+from app.models.application import Application
+from app.models.application_status_history import ApplicationStatusHistory
+from app.models.document import Document
+from app.models.enums import (
+    AgentCode, AgentStatus, AnalysisStatus, ApplicationStatus, DocumentType,
+    StandardStatus, UserRole,
+)
+from app.models.factory import Factory
+from app.models.standard import Standard
+from app.models.standard_version import StandardVersion
+from app.models.user import User
+from app.services.agent_orchestrator import run_application_pipeline
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+CRITERIA = {
+    "standard_name": "EHS Guidelines Cement and Lime Manufacturing",
+    "sector": "cement",
+    "pollutants": {"NOx": 600.0, "SO2": 400.0, "PM": 30.0},
+    "permit_required": True,
+    "inspection_required": True,
+    "additional_pollutants": {"HCl": None, "HF": None, "TOC": None},
+    "additional_requirements": [],
+}
+
+FILES = {
+    DocumentType.EMISSION: ("atlas_cement_emission_report.pdf", "application/pdf"),
+    DocumentType.PERMIT: ("atlas_cement_permit.pdf", "application/pdf"),
+    DocumentType.INSPECTION: ("atlas_cement_inspection_report.pdf", "application/pdf"),
+    DocumentType.SENSORS: ("atlas_cement_sensor_logs.csv", "text/csv"),
+}
+
+
+def cite(page: int, quote: str) -> dict:
+    return {"page": page, "quote": quote}
+
+
+# What a model reads in the two PDFs. Each quote is copied from the PDF text.
+FACTS = {
+    "permit": {
+        "factory_name": "Atlas Cement Co.",
+        "factory_name_evidence": cite(1, "Raison sociale Atlas Cement Co."),
+        "issue_date": "2022-01-01",
+        "issue_date_evidence": cite(1, "Date de délivrance 01/01/2022"),
+        "expiry_date": "2027-12-31",
+        "expiry_date_evidence": cite(1, "Date d'expiration 31/12/2027"),
+    },
+    "inspection_report": {
+        "factory_name": "Atlas Cement Co.",
+        "factory_name_evidence": cite(1, "Usine inspectée Atlas Cement Co."),
+        "inspection_date": "2024-06-15",
+        "inspection_date_evidence": cite(1, "Date d'inspection 15/06/2024"),
+        "conclusion": "CONFORME",
+        "conclusion_evidence": cite(1, "Conclusion CONFORME"),
+    },
+}
+
+
+def fake_agent_3_extraction(document_type, pages):
+    return ExtractedDocumentFacts(**FACTS[document_type])
+
+
+class FakeAgent5Client:
+    """Answers like the model: copies the Agent 4 score (as a whole number) and decision."""
+
+    def chat(self, model, messages, **kwargs):
+        prompt = messages[0]["content"]
+        score = float(re.search(r'"overall_score":\s*([\d.]+)', prompt).group(1))
+        decision = re.search(r'"decision":\s*"(\w+)"', prompt).group(1)
+        report = {
+            "factory_summary": "Atlas Cement Co., cement plant, EHS Cement standard.",
+            "analysis": ["NOx, SO2 and PM are below the limits."],
+            "compliant_pollutants": ["NOx", "SO2", "PM"],
+            "non_compliant_pollutants": [],
+            "inconsistencies": [],
+            "permit_status": "valid",
+            "inspection_status": "compliant",
+            "score": round(score),
+            "recommendation": "favorable",
+            "decision": decision,
+            "conclusion": "The factory meets the standard.",
+        }
+        return {"message": {"content": json.dumps(report)}}
+
+
+@pytest.fixture
+def storage(tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "UPLOAD_DIR", str(tmp_path))
+    return tmp_path
+
+
+@pytest.fixture
+def fake_ollama(monkeypatch):
+    monkeypatch.setattr(agent_3_verif, "run_agent_3_document_extraction", fake_agent_3_extraction)
+    monkeypatch.setattr(agent_5_report, "_get_ollama_client", lambda: FakeAgent5Client())
+
+
+@pytest.fixture
+def application(db_session, admin, storage) -> Application:
+    """A submitted Atlas Cement request (PENDING) with its four documents."""
+    owner = User(name="Atlas", email="atlas@example.com",
+                 password_hash=hash_password("Password123!"), role=UserRole.FACTORY)
+    db_session.add(owner)
+    db_session.flush()
+    factory = Factory(user_id=owner.id, name="Atlas Cement Co.", sector="Cement", country="France")
+    standard = Standard(name="EHS Cement", sector="Cement", created_by=admin.id)
+    db_session.add_all([factory, standard])
+    db_session.flush()
+    version = StandardVersion(standard_id=standard.id, version_number=1,
+                              status=StandardStatus.PUBLISHED, extracted_criteria=CRITERIA,
+                              validated_by=admin.id, published_at=datetime.now(timezone.utc))
+    db_session.add(version)
+    db_session.flush()
+    row = Application(factory_id=factory.id, standard_version_id=version.id,
+                      status=ApplicationStatus.PENDING, submitted_at=datetime.now(timezone.utc))
+    db_session.add(row)
+    db_session.flush()
+
+    for document_type, (name, mime) in FILES.items():
+        key = f"applications/{row.id}/{name}"
+        target = storage / key
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(FIXTURES / name, target)
+        content = target.read_bytes()
+        db_session.add(Document(
+            application_id=row.id, document_type=document_type, original_filename=name,
+            storage_key=key, mime_type=mime, size_bytes=len(content),
+            sha256=hashlib.sha256(content).hexdigest(),
+        ))
+    db_session.commit()
+    return row
+
+
+def run(db, application, admin):
+    return asyncio.run(run_application_pipeline(
+        db, application.id, triggered_by=admin.id, evaluation_date=date(2025, 6, 1),
+    ))
+
+
+def test_pipeline_runs_agents_2_to_5_and_completes_the_request(
+    db_session, admin, application, fake_ollama,
+):
+    result = run(db_session, application, admin)
+
+    assert result["status"] == "success"
+    db_session.expire_all()
+    analysis = db_session.get(Analysis, result["analysis_id"])
+    assert analysis.status == AnalysisStatus.COMPLETED
+    assert analysis.application.status == ApplicationStatus.ANALYSIS_COMPLETED
+    assert analysis.global_score is not None
+    assert analysis.report
+
+    rows = {row.agent_code: row for row in
+            db_session.query(AgentExecution).filter_by(analysis_id=analysis.id)}
+    assert set(rows) == {AgentCode.EMISSION, AgentCode.VERIFICATION,
+                         AgentCode.SCORING, AgentCode.REPORT}
+    assert all(row.status == AgentStatus.COMPLETED for row in rows.values())
+
+
+def test_pipeline_compares_the_sensor_logs(db_session, admin, application, fake_ollama):
+    """The orchestrator must tell Agent 3 which CSV columns hold the date and the pollutants."""
+    result = run(db_session, application, admin)
+
+    sensors = next(d for d in result["agent_3_output"]["documents"] if d["type"] == "sensors")
+    assert "Sensor pollutant and unit metadata is missing." not in sensors["review_reasons"]
+    assert {c["pollutant"] for c in sensors["sensor_coverage"]} == {"NOx", "SO2", "PM"}
+
+
+def test_pipeline_records_the_status_changes(db_session, admin, application, fake_ollama):
+    run(db_session, application, admin)
+
+    changes = [(h.from_status, h.to_status) for h in
+               db_session.query(ApplicationStatusHistory)
+               .filter_by(application_id=application.id).order_by(ApplicationStatusHistory.id)]
+    assert changes == [
+        (ApplicationStatus.PENDING, ApplicationStatus.PROCESSING),
+        (ApplicationStatus.PROCESSING, ApplicationStatus.ANALYSIS_COMPLETED),
+    ]
+
+
+@pytest.mark.parametrize("score", [75.0, 82.67])
+def test_agent_5_accepts_the_agent_4_score_with_decimals(monkeypatch, score):
+    """Agent 4 rounds to 2 decimals; the report keeps the whole number."""
+    monkeypatch.setattr(agent_5_report, "_get_ollama_client", lambda: FakeAgent5Client())
+    agent_4 = {"overall_score": score, "decision": "Conditional", "recommendation": "CONDITIONAL"}
+
+    report = asyncio.run(agent_5_report.run_agent_5(CRITERIA, {"status": "OK"},
+                                                    {"documents": []}, agent_4))
+
+    assert report.score == round(score)
+
+
+def test_a_failing_agent_sets_the_request_to_error(db_session, admin, application, monkeypatch):
+    def broken(document_type, pages):
+        raise RuntimeError("Ollama unreachable")
+    monkeypatch.setattr(agent_3_verif, "run_agent_3_document_extraction", broken)
+    monkeypatch.setattr(agent_5_report, "_get_ollama_client", lambda: FakeAgent5Client())
+    # Agent 3 keeps going when the model fails (the documents need review);
+    # make Agent 4 fail instead, to check the error path of the orchestrator.
+    application.standard_version.extracted_criteria = None
+    db_session.commit()
+
+    with pytest.raises(Exception):
+        run(db_session, application, admin)
+
+    db_session.expire_all()
+    analysis = db_session.query(Analysis).filter_by(application_id=application.id).one()
+    assert analysis.status == AnalysisStatus.ERROR
+    assert analysis.error_message
+    assert analysis.application.status == ApplicationStatus.ERROR
+    changes = [h.to_status for h in db_session.query(ApplicationStatusHistory)
+               .filter_by(application_id=application.id).order_by(ApplicationStatusHistory.id)]
+    assert changes == [ApplicationStatus.PROCESSING, ApplicationStatus.ERROR]
+
+
+def test_only_an_admin_can_start_the_pipeline(client, register_and_login, application):
+    url = f"/api/agents/pipelines/applications/{application.id}/run"
+
+    assert client.post(url).status_code == 401
+    assert client.post(url, headers=register_and_login("other@example.com")).status_code == 403
+
+
+def test_the_route_refuses_when_ai_is_disabled(client, admin, login, application, monkeypatch):
+    monkeypatch.setattr(settings, "AI_ENABLED", False)
+
+    response = client.post(f"/api/agents/pipelines/applications/{application.id}/run",
+                           headers=login(admin.email))
+
+    assert response.status_code == 503
