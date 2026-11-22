@@ -8,13 +8,15 @@ from fastapi.testclient import TestClient
 from app.core.dependencies import get_current_user
 from app.core.database import get_db
 from app.models.enums import UserRole
-from app.api.routes import auth, demandes, standards
+# from app.api.routes import auth, demandes, standards
+from app.api.routes import applications, auth, standards  # /api/demandes was replaced by /api/applications
 
 
 app = FastAPI()
 app.include_router(auth.router, prefix="/api/auth")
 app.include_router(standards.router, prefix="/api/standards")
-app.include_router(demandes.router, prefix="/api/demandes")
+# app.include_router(demandes.router, prefix="/api/demandes")
+app.include_router(applications.applications_router, prefix="/api/applications")
 client = TestClient(app)
 
 
@@ -105,6 +107,7 @@ def test_admin_cannot_access_factory_application_list():
     app.dependency_overrides[get_current_user] = lambda: admin
     app.dependency_overrides[get_db] = fake_db
 
-    response = client.get("/api/demandes/")
+    # response = client.get("/api/demandes/")
+    response = client.get("/api/applications")
 
     assert response.status_code == 403

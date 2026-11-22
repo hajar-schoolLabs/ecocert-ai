@@ -12,10 +12,10 @@ from sqlalchemy import event
 from sqlalchemy.orm import sessionmaker
 
 import app.models
-from app.api.routes import demandes as demandes_routes
+# from app.api.routes import demandes as demandes_routes
 # from app.core.database import Base, get_db
 from app.core.database import get_db
-from app.core.dependencies import get_current_user
+# from app.core.dependencies import get_current_user  # unused
 from app.core.security import create_access_token
 from app.main import app
 from app.models.application import Application
@@ -153,7 +153,8 @@ def test_draft_creation_and_concurrent_duplicate_on_isolated_postgres(
     app.dependency_overrides[get_db] = override_get_db
     client = TestClient(app)
     response = client.post(
-        "/api/demandes/",
+        # "/api/demandes/",
+        "/api/applications",
         headers={
             "Authorization": (
                 "Bearer "
@@ -213,7 +214,8 @@ def test_draft_creation_and_concurrent_duplicate_on_isolated_postgres(
         )
 
     inactive_response = client.post(
-        "/api/demandes/",
+        # "/api/demandes/",
+        "/api/applications",
         headers={
             "Authorization": (
                 "Bearer "
@@ -387,7 +389,8 @@ def test_factory_list_pagination_and_detail_isolation_on_postgres(
         created_ids = []
         for version_id in version_ids:
             response = client.post(
-                "/api/demandes/",
+                # "/api/demandes/",
+                "/api/applications",
                 headers={"Authorization": f"Bearer {tokens[user_id]}"},
                 json={"standard_version_id": version_id},
             )
@@ -409,24 +412,30 @@ def test_factory_list_pagination_and_detail_isolation_on_postgres(
         db.commit()
 
     first_headers = {"Authorization": f"Bearer {tokens[first_user_id]}"}
-    first_page = client.get(
-        "/api/demandes/?skip=0&limit=2",
-        headers=first_headers,
-    )
-    second_page = client.get(
-        "/api/demandes/?skip=2&limit=2",
-        headers=first_headers,
-    )
-    assert first_page.status_code == 200
-    assert second_page.status_code == 200
-    first_page_ids = [application["id"] for application in first_page.json()]
-    second_page_ids = [application["id"] for application in second_page.json()]
-    assert first_page_ids == sorted(first_application_ids, reverse=True)[:2]
-    assert second_page_ids == sorted(first_application_ids, reverse=True)[2:]
-    assert set(first_page_ids + second_page_ids) == set(first_application_ids)
+    # /api/demandes had skip/limit pagination; /api/applications returns the whole
+    # list of the factory, newest first. Old checks kept for reference:
+    # first_page = client.get(
+    # "/api/demandes/?skip=0&limit=2",
+    # headers=first_headers,
+    # )
+    # second_page = client.get(
+    # "/api/demandes/?skip=2&limit=2",
+    # headers=first_headers,
+    # )
+    # assert first_page.status_code == 200
+    # assert second_page.status_code == 200
+    # first_page_ids = [application["id"] for application in first_page.json()]
+    # second_page_ids = [application["id"] for application in second_page.json()]
+    # assert first_page_ids == sorted(first_application_ids, reverse=True)[:2]
+    # assert second_page_ids == sorted(first_application_ids, reverse=True)[2:]
+    # assert set(first_page_ids + second_page_ids) == set(first_application_ids)
+    first_list = client.get("/api/applications", headers=first_headers)
+    assert first_list.status_code == 200
+    assert [a["id"] for a in first_list.json()] == sorted(first_application_ids, reverse=True)
 
     second_factory_list = client.get(
-        "/api/demandes/",
+        # "/api/demandes/",
+        "/api/applications",
         headers={"Authorization": f"Bearer {tokens[second_user_id]}"},
     )
     assert second_factory_list.status_code == 200
@@ -437,7 +446,8 @@ def test_factory_list_pagination_and_detail_isolation_on_postgres(
     assert set(second_factory_ids).isdisjoint(first_application_ids)
 
     own_detail = client.get(
-        f"/api/demandes/{first_application_ids[0]}",
+        # f"/api/demandes/{first_application_ids[0]}",
+        f"/api/applications/{first_application_ids[0]}",
         headers=first_headers,
     )
     assert own_detail.status_code == 200
@@ -447,7 +457,8 @@ def test_factory_list_pagination_and_detail_isolation_on_postgres(
     ]
 
     other_factory_detail = client.get(
-        f"/api/demandes/{second_application_ids[0]}",
+        # f"/api/demandes/{second_application_ids[0]}",
+        f"/api/applications/{second_application_ids[0]}",
         headers=first_headers,
     )
     assert other_factory_detail.status_code == 404
