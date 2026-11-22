@@ -152,7 +152,10 @@ async def run_agent_5(
         raise ValueError(f"Schema validation failed: {e}")
 
     expected_score = agent_4_output.get("overall_score")
-    if report.score != expected_score:
+    # if report.score != expected_score:
+    # Agent 4 gives a score with 2 decimals (82.67) and the report keeps a whole
+    # number (ReportResult.score is an int), so compare with the rounded score.
+    if expected_score is None or report.score != round(expected_score):
         raise ValueError(
             f"Agent 5 score {report.score} does not match Agent 4 score {expected_score}"
         )
