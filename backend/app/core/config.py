@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = ""
     FROM_EMAIL: str = ""
 
+    # Address of the web frontend, used to build links sent by email (password reset)
+    FRONTEND_URL: str = "http://localhost:8080"
+
     # ─── CORS ───
     CORS_ORIGINS: str = "http://localhost:8080,http://localhost:3000"
 
