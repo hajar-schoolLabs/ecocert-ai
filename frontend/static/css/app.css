@@ -386,11 +386,10 @@ body.is-ready .page-loader {
   max-width: 44rem;
 }
 
-.auth-logo {
+.auth-logo-link {
   display: block;
-  width: 11rem;
-  max-width: 70%;
-  margin: 0 auto 1.5rem;
+  width: fit-content;
+  margin-inline: auto;
 }
 
 /* New request: selectable standards */

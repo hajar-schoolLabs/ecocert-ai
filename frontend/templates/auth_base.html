@@ -5,8 +5,9 @@
 <main class="auth-page">
     <div class="card auth-card {{ card_class | default('') }}">
         <div class="card-body p-4 p-sm-5">
-            <img class="auth-logo" src="{{ url_for('static', path='images/ecocert-logo-full.png') }}" alt="EcoCert AI logo">
-            {% block auth_content %}{% endblock %}
+            <a href="/" class="auth-logo-link" aria-label="Back to the EcoCert home page">
+                <img class="auth-logo" src="{{ url_for('static', path='images/ecocert-logo-full.png') }}" alt="EcoCert AI logo">
+            </a>            {% block auth_content %}{% endblock %}
         </div>
     </div>
 </main>

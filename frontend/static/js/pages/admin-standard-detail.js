@@ -17,11 +17,11 @@ function renderStandardDetail(standard) {
   standardDetail.innerHTML = `
     <h2 class="card-title">${UI.escape(standard.name)}</h2>
     <dl class="row mb-4">
-      <dt class="col-sm-3">Secteur</dt>
+      <dt class="col-sm-3">Sector</dt>
       <dd class="col-sm-9">${UI.escape(standard.sector)}</dd>
       <dt class="col-sm-3">Description</dt>
-      <dd class="col-sm-9">${UI.escape(standard.description || "Aucune description.")}</dd>
-      <dt class="col-sm-3">Créée le</dt>
+      <dd class="col-sm-9">${UI.escape(standard.description || "No description.")}</dd>
+      <dt class="col-sm-3">Created on</dt>
       <dd class="col-sm-9">${UI.formatDate(standard.created_at)}</dd>
     </dl>
     <h3 class="h6">Versions</h3>
@@ -31,18 +31,18 @@ function renderStandardDetail(standard) {
           <thead>
             <tr>
               <th>Version</th>
-              <th>Statut</th>
-              <th>Créée le</th>
-              <th>Publiée le</th>
+              <th>Status</th>
+              <th>Created on</th>
+              <th>Published on</th>
             </tr>
           </thead>
           <tbody>${versionRows}</tbody>
         </table>
-      </div>` : '<p class="text-secondary mb-0">Aucune version enregistrée.</p>'}`;
+      </div>` : '<p class="text-secondary mb-0">No versions registered.</p>'}`;
 }
 
 async function loadStandardDetail() {
-  UI.showLoading(standardDetail, "Chargement du détail…");
+  UI.showLoading(standardDetail, "Loading details…");
   try {
     const standard = await API.getStandard(window.standardId);
     renderStandardDetail(standard);

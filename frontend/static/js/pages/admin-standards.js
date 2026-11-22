@@ -5,7 +5,7 @@ let latestStandardsLoad = 0;
 
 function renderStandards(standards) {
   if (standards.length === 0) {
-    UI.showEmpty(standardsList, "Aucune norme n’est enregistrée.");
+    UI.showEmpty(standardsList, "No standards are registered.");
     return;
   }
 
@@ -17,7 +17,7 @@ function renderStandards(standards) {
             v${UI.escape(version.version_number)}
             ${UI.badge(UI.STANDARD_STATUS, version.status)}
           </div>`).join("")
-      : '<span class="text-secondary">Aucune version</span>';
+      : '<span class="text-secondary">No versions</span>';
 
     return `
       <tr>
@@ -26,13 +26,13 @@ function renderStandards(standards) {
         <td>${versionSummary}</td>
         <td>${UI.formatDate(standard.created_at)}</td>
         <td class="text-end">
-          <a href="/admin/standards/${encodeURIComponent(standard.id)}">Détail</a>
+          <a href="/admin/standards/${encodeURIComponent(standard.id)}">Details</a>
           <button class="btn btn-outline-danger btn-sm ms-2"
                   type="button"
                   data-delete-standard="${UI.escape(standard.id)}"
                   data-standard-name="${UI.escape(standard.name)}"
-                  aria-label="Supprimer ${UI.escape(standard.name)}">
-            Supprimer
+                  aria-label="Delete ${UI.escape(standard.name)}">
+            Delete
           </button>
         </td>
       </tr>`;
@@ -43,11 +43,11 @@ function renderStandards(standards) {
       <table class="table align-middle">
         <thead>
           <tr>
-            <th>Nom</th>
-            <th>Secteur</th>
+            <th>Name</th>
+            <th>Sector</th>
             <th>Versions</th>
-            <th>Créée le</th>
-            <th><span class="visually-hidden">Détail</span></th>
+            <th>Created on</th>
+            <th><span class="visually-hidden">Details</span></th>
           </tr>
         </thead>
         <tbody>${rows}</tbody>
@@ -58,12 +58,12 @@ function renderStandards(standards) {
 async function loadStandards() {
   latestStandardsLoad += 1;
   const thisLoad = latestStandardsLoad;
-  UI.showLoading(standardsList, "Chargement des normes…");
+  UI.showLoading(standardsList, "Loading standards…");
   try {
     const standards = await API.getStandards();
     if (thisLoad !== latestStandardsLoad) return;
     if (!Array.isArray(standards)) {
-      throw new Error("La réponse du serveur pour les normes est invalide.");
+      throw new Error("The server response for the standards is invalid.");
     }
     renderStandards(standards);
   } catch (error) {
@@ -83,7 +83,7 @@ standardForm.addEventListener("submit", async (event) => {
     await API.createStandard(new FormData(standardForm));
     standardForm.reset();
     standardForm.classList.remove("was-validated");
-    UI.showAlert("La norme a été créée.", "success");
+    UI.showAlert("The standard has been created.", "success");
     await loadStandards();
   } catch (error) {
     UI.showAlert(error.message);
@@ -97,12 +97,12 @@ standardsList.addEventListener("click", async (event) => {
   if (!button) return;
 
   const standardName = button.dataset.standardName;
-  if (!window.confirm(`Supprimer la norme « ${standardName} » ?`)) return;
+  if (!window.confirm(`Delete the standard "${standardName}"?`)) return;
 
   UI.setBusy(button, true);
   try {
     await API.deleteStandard(button.dataset.deleteStandard);
-    UI.showAlert(`La norme « ${standardName} » a été supprimée.`, "success");
+    UI.showAlert(`The standard "${standardName}" has been deleted.`, "success");
     await loadStandards();
   } catch (error) {
     UI.showAlert(error.message);
