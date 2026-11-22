@@ -1,18 +1,20 @@
-import os
+# import os  # only used by the old fixture (commented below)
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from threading import Barrier
-from urllib.parse import urlparse
+# from urllib.parse import urlparse
 
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, event
+# from sqlalchemy import create_engine, event
+from sqlalchemy import event
 from sqlalchemy.orm import sessionmaker
 
 import app.models
 from app.api.routes import demandes as demandes_routes
-from app.core.database import Base, get_db
+# from app.core.database import Base, get_db
+from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.core.security import create_access_token
 from app.main import app
@@ -33,25 +35,33 @@ from app.models.user import User
 from app.services.application_service import create_draft
 
 
-@pytest.fixture(scope="module")
-def test_session_factory():
-    database_url = os.getenv("TEST_DATABASE_URL")
-    if not database_url:
-        pytest.skip("TEST_DATABASE_URL is required for isolated PostgreSQL tests")
-
-    parsed_url = urlparse(database_url)
-    if (
-        not parsed_url.hostname
-        or not parsed_url.hostname.startswith("ecocert-draft-test-pg-")
-        or parsed_url.path != "/draft_test"
-        or parsed_url.username != "draft_test"
-    ):
-        pytest.fail("Refusing to run integration tests against a non-isolated database")
-
-    engine = create_engine(database_url)
-    Base.metadata.create_all(engine)
-    yield sessionmaker(bind=engine, expire_on_commit=False)
-    engine.dispose()
+# Old fixture, kept as comments. It needed a separate database (TEST_DATABASE_URL)
+# that nobody had, so these tests were always skipped, and it built the tables
+# with create_all instead of the Alembic migrations.
+# @pytest.fixture(scope="module")
+# def test_session_factory():
+#     database_url = os.getenv("TEST_DATABASE_URL")
+#     if not database_url:
+#         pytest.skip("TEST_DATABASE_URL is required for isolated PostgreSQL tests")
+#
+#     parsed_url = urlparse(database_url)
+#     if (
+#         not parsed_url.hostname
+#         or not parsed_url.hostname.startswith("ecocert-draft-test-pg-")
+#         or parsed_url.path != "/draft_test"
+#         or parsed_url.username != "draft_test"
+#     ):
+#         pytest.fail("Refusing to run integration tests against a non-isolated database")
+#
+#     engine = create_engine(database_url)
+#     Base.metadata.create_all(engine)
+#     yield sessionmaker(bind=engine, expire_on_commit=False)
+#     engine.dispose()
+@pytest.fixture
+def test_session_factory(test_engine, db_session):
+    """Sessions on ecocert_test (conftest.py): a separate database built with the
+    Alembic migrations, emptied after each test by db_session."""
+    yield sessionmaker(bind=test_engine, expire_on_commit=False)
 
 
 @pytest.fixture(autouse=True)
