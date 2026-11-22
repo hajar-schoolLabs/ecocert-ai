@@ -34,8 +34,12 @@ class CriterionRead(BaseModel):
     threshold_value: float
     unit: str
     comparison_basis: str
-    weight: float
-    is_blocking: bool
+    # weight: float
+    # is_blocking: bool
+    # Both are optional since migration 62f4d0b38c12: a criterion without weight
+    # made the whole list of published standards fail (500).
+    weight: Optional[float] = None
+    is_blocking: Optional[bool] = None
 
 
 class RequiredDocumentRead(BaseModel):
@@ -145,7 +149,8 @@ class CriterionResultRead(BaseModel):
     operator: str
     threshold_value: float
     unit: str
-    is_blocking: bool
+    # is_blocking: bool
+    is_blocking: Optional[bool] = None  # optional since migration 62f4d0b38c12
     compliance_status: ComplianceStatus
 
 
