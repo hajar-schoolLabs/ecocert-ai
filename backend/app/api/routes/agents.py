@@ -18,7 +18,12 @@ router = APIRouter()
 
 @router.get("/status")
 def agent_status():
-    return {"status": "ready"}
+    from app.services.agent_orchestrator import _build_crewai_plan
+
+    return {
+        "status": "ready",
+        "pipeline": _build_crewai_plan(),
+    }
 
 
 @router.post("/pipelines/applications/{application_id}/run")

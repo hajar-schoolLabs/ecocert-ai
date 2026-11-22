@@ -1,10 +1,13 @@
 """Service layer: wires Agent 5 to DB and stores the generated report."""
 import json
+from datetime import datetime, timezone
 
 from loguru import logger
 from sqlalchemy.orm import Session
 
 from app.models.analysis import Analysis
+from app.models.agent_execution import AgentExecution
+from app.models.enums import AgentCode, AgentStatus
 from app.agents.agent_5_report import run_agent_5
 
 
@@ -35,21 +38,63 @@ async def execute_agent_5_for_analysis(
     if not analysis:
         raise ValueError(f"Analysis {analysis_id} not found")
 
-    # 2. Run Agent 5
-    report = await run_agent_5(
-        agent_1_output=agent_1_output,
-        agent_2_output=agent_2_output,
-        agent_3_output=agent_3_output,
-        agent_4_output=agent_4_output,
+    execution = (
+        db.query(AgentExecution)
+        .filter(
+            AgentExecution.analysis_id == analysis_id,
+            AgentExecution.agent_code == AgentCode.REPORT,
+        )
+        .first()
     )
+    if execution is None:
+        execution = AgentExecution(
+            analysis_id=analysis_id,
+            agent_code=AgentCode.REPORT,
+        )
+        db.add(execution)
+    if execution.status == AgentStatus.PROCESSING:
+        raise RuntimeError(f"Agent 5 is already processing analysis {analysis_id}")
 
-    # 3. Store in DB
-    analysis.report = json.dumps(report.to_db_format(), ensure_ascii=False)
+    execution.status = AgentStatus.PROCESSING
+    execution.output_json = None
+    execution.error_message = None
+    execution.model = "mistral:7b"
+    execution.prompt_version = "agent-5-v1"
+    execution.started_at = datetime.now(timezone.utc)
+    execution.finished_at = None
+    db.commit()
+
     try:
+        report = await run_agent_5(
+            agent_1_output=agent_1_output,
+            agent_2_output=agent_2_output,
+            agent_3_output=agent_3_output,
+            agent_4_output=agent_4_output,
+        )
+        output = report.to_db_format()
+        execution.status = AgentStatus.COMPLETED
+        execution.output_json = output
+        execution.finished_at = datetime.now(timezone.utc)
+        execution.error_message = None
+        analysis.report = json.dumps(output, ensure_ascii=False)
         db.commit()
-    except Exception:
+    except Exception as exc:
         db.rollback()
+        failed_execution = (
+            db.query(AgentExecution)
+            .filter(
+                AgentExecution.analysis_id == analysis_id,
+                AgentExecution.agent_code == AgentCode.REPORT,
+            )
+            .first()
+        )
+        if failed_execution is not None:
+            failed_execution.status = AgentStatus.ERROR
+            failed_execution.output_json = None
+            failed_execution.error_message = str(exc)
+            failed_execution.finished_at = datetime.now(timezone.utc)
+            db.commit()
         raise
 
     logger.info(f"Stored report in analysis.report for analysis {analysis_id}")
-    return report.to_db_format()
+    return output

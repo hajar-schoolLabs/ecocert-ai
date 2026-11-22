@@ -5,6 +5,7 @@ Generates a clear, explainable certification report from Agents 1-4 outputs.
 Uses Mistral 7B via Ollama with temperature 0.3 (slightly higher for natural language).
 """
 import json
+import re
 from pathlib import Path
 
 from loguru import logger
@@ -24,6 +25,30 @@ def _get_ollama_client():
     import ollama
 
     return ollama.Client(host=settings.OLLAMA_HOST)
+
+
+def _parse_report_json(raw_content: str) -> dict:
+    content = raw_content.strip()
+    if content.startswith("```"):
+        content = re.sub(r"^```(?:json)?\s*", "", content, flags=re.IGNORECASE)
+        content = re.sub(r"\s*```$", "", content)
+        content = content.strip()
+
+    start = content.find("{")
+    if start >= 0:
+        try:
+            parsed, _ = json.JSONDecoder().raw_decode(content[start:])
+            if isinstance(parsed, dict):
+                return parsed
+        except json.JSONDecodeError:
+            pass
+    try:
+        parsed = json.loads(content)
+        if isinstance(parsed, dict):
+            return parsed
+    except json.JSONDecodeError:
+        pass
+    raise ValueError("LLM returned invalid JSON: no valid report object found")
 
 
 async def run_agent_5(
@@ -93,11 +118,30 @@ async def run_agent_5(
 
     # Parse JSON
     try:
-        parsed = json.loads(raw_content)
-    except json.JSONDecodeError as e:
-        logger.error(f"❌ Invalid JSON from LLM: {e}")
-        logger.error(f"Raw content: {raw_content}")
-        raise ValueError(f"LLM returned invalid JSON: {e}")
+        parsed = _parse_report_json(raw_content)
+    except ValueError as e:
+        logger.warning("Primary Agent 5 JSON response was malformed; requesting repair")
+        repair_prompt = (
+            "Repair the text into exactly one valid Agent 5 certification report JSON object. "
+            "Copy the Agent 4 score and decision exactly. Return ONLY JSON.\n"
+            f"{raw_content}"
+        )
+        try:
+            repair_response = client.chat(
+                model=settings.OLLAMA_MODEL,
+                messages=[{"role": "user", "content": repair_prompt}],
+                format="json",
+                options={"temperature": 0.0, "num_predict": 2000},
+            )
+            parsed = _parse_report_json(
+                repair_response["message"]["content"].strip()
+            )
+        except Exception as repair_error:
+            logger.error(f"❌ Invalid JSON from LLM: {e}")
+            logger.error(f"Raw content: {raw_content}")
+            raise ValueError(
+                f"LLM returned invalid JSON and repair failed: {repair_error}"
+            ) from e
 
     # Validate with Pydantic
     try:
