@@ -18,6 +18,7 @@ email-validator==2.2.0
 # ═══ Document Parsing ═══
 pdfplumber==0.11.4
 pandas==2.2.3
+reportlab==4.2.5
 
 # ═══ Utils ═══
 loguru==0.7.2
