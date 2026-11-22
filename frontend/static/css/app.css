@@ -386,11 +386,72 @@ body.is-ready .page-loader {
   max-width: 44rem;
 }
 
+.auth-logo-link {
+  display: block;
+  width: fit-content;
+  margin-inline: auto;
+}
+
+/* The logo size was lost when .auth-logo became .auth-logo-link: the image then
+   showed at its full size and went out of the card. The link stays centred above. */
 .auth-logo {
   display: block;
-  width: 11rem;
+  width: 12rem;
   max-width: 70%;
+  height: auto;
   margin: 0 auto 1.5rem;
+}
+
+.auth-logo-link .auth-logo {
+  max-width: 100%;
+}
+
+/* Card and footer stacked, centred in the page */
+.auth-page {
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+/* Change password page: a form reads better narrow than full width */
+.password-card {
+  max-width: 36rem;
+}
+
+/* "Password" label with the "Forgot password?" link on the same line */
+.auth-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.auth-label-row a {
+  font-size: 0.875rem;
+}
+
+.auth-footer {
+  color: var(--bs-secondary-color);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.auth-footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 1.25rem;
+  margin-bottom: 0.35rem;
+}
+
+.auth-footer a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.auth-footer a:hover,
+.auth-footer a:focus-visible {
+  color: var(--eco-green-800);
+  text-decoration: underline;
 }
 
 /* New request: selectable standards */

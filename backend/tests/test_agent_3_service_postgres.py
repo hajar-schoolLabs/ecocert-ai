@@ -1,10 +1,10 @@
-import os
+# import os  # only used by the old fixture (commented below)
 from datetime import date
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.engine import make_url
+# from sqlalchemy import create_engine
+# from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 from app.agents.input_schemas.agent_2_contract import Agent2Output
@@ -12,7 +12,7 @@ from app.agents.output_schemas.agent_3_schema import (
     Agent3VerificationOutput,
     DocumentFinding,
 )
-from app.core.database import Base
+# from app.core.database import Base
 from app.models import (
     AgentExecution,
     Analysis,
@@ -32,28 +32,34 @@ from app.models.enums import (
 from app.services import agent_3_service
 
 
-@pytest.fixture(scope="module")
-def postgres_engine():
-    database_url = os.getenv("AGENT3_TEST_DATABASE_URL")
-    if not database_url:
-        pytest.skip("AGENT3_TEST_DATABASE_URL is not configured")
-
-    url = make_url(database_url)
-    if not url.drivername.startswith("postgresql"):
-        pytest.fail("Agent 3 persistence integration requires PostgreSQL")
-    if url.database != "ecocert_agent3_test":
-        pytest.fail(
-            "Refusing to run Agent 3 persistence test outside "
-            "the dedicated ecocert_agent3_test database"
-        )
-
-    engine = create_engine(database_url)
-    Base.metadata.create_all(engine)
-    try:
-        yield engine
-    finally:
-        Base.metadata.drop_all(engine)
-        engine.dispose()
+# Old fixture, kept as comments. It needed AGENT3_TEST_DATABASE_URL, which nobody
+# had, so the test was always skipped, and it used create_all instead of Alembic.
+# @pytest.fixture(scope="module")
+# def postgres_engine():
+#     database_url = os.getenv("AGENT3_TEST_DATABASE_URL")
+#     if not database_url:
+#         pytest.skip("AGENT3_TEST_DATABASE_URL is not configured")
+#
+#     url = make_url(database_url)
+#     if not url.drivername.startswith("postgresql"):
+#         pytest.fail("Agent 3 persistence integration requires PostgreSQL")
+#     if url.database != "ecocert_agent3_test":
+#         pytest.fail(
+#             "Refusing to run Agent 3 persistence test outside "
+#             "the dedicated ecocert_agent3_test database"
+#         )
+#
+#     engine = create_engine(database_url)
+#     Base.metadata.create_all(engine)
+#     try:
+#         yield engine
+#     finally:
+#         Base.metadata.drop_all(engine)
+#         engine.dispose()
+@pytest.fixture
+def postgres_engine(test_engine, db_session):
+    """ecocert_test (conftest.py): built with the Alembic migrations, emptied after each test."""
+    yield test_engine
 
 
 def test_service_persists_agent_3_output_json_to_postgresql(

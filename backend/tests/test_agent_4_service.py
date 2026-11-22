@@ -1,7 +1,8 @@
 """Tests for the Agent 4 service, on the ecocert_test PostgreSQL database.
 
-The Agent 2 and Agent 3 outputs are written by hand in agent_execution,
-in the format of agents_doc.md, because those agents do not exist yet.
+The Agent 2 and Agent 3 outputs are written by hand in agent_execution, in their
+real formats (EmissionReport and Agent3VerificationOutput), so the tests need
+no PDF and no LLM.
 """
 from datetime import datetime, timezone
 
@@ -33,20 +34,25 @@ CRITERIA = {
     "additional_requirements": [],
 }
 
-EMISSIONS = {"factory_id": 1, "emissions": [
-    {"pollutant": "NOx", "value": 350, "unit": "mg/Nm3"},
-    {"pollutant": "SO2", "value": 120, "unit": "mg/Nm3"},
-    {"pollutant": "PM", "value": 40, "unit": "mg/Nm3"},
-    {"pollutant": "HCl", "value": 5, "unit": "mg/Nm3"},
-]}
+EMISSIONS = {"file": "emission_report.pdf", "kind": "emission_report", "status": "OK",
+             "factory_id": 1, "emissions": [
+                 {"pollutant": "NOx", "value": 350, "unit": "mg/Nm3"},
+                 {"pollutant": "SO2", "value": 120, "unit": "mg/Nm3"},
+                 {"pollutant": "PM", "value": 40, "unit": "mg/Nm3"},
+                 {"pollutant": "HCl", "value": 5, "unit": "mg/Nm3", "category": "additional"},
+             ]}
 
 VERIFICATION = {
     "documents": [
-        {"type": "permit", "status": "valid"},
-        {"type": "inspection_report", "status": "compliant"},
+        {"type": "permit", "status": "not_expired_on_evaluation_date",
+         "expiry_date": "2027-12-31"},
+        {"type": "inspection_report", "status": "facts_extracted", "violations": []},
+        {"type": "sensors", "status": "data_available", "sensor_coverage": [
+            {"pollutant": "NOx", "mean_value": 420, "unit": "mg/Nm3", "coverage_complete": True},
+        ]},
     ],
     "inconsistencies": [],
-    "sensor_values": {"NOx": 420},
+    "documentary_status": "documents_checked",
 }
 
 
@@ -162,8 +168,8 @@ def test_running_again_replaces_the_result(db_session, analysis):
 
     emission = (db_session.query(AgentExecution)
                 .filter_by(analysis_id=analysis.id, agent_code=AgentCode.EMISSION).one())
-    emission.output_json = {"emissions": [*EMISSIONS["emissions"][1:],
-                                          {"pollutant": "NOx", "value": 700, "unit": "mg/Nm3"}]}
+    emission.output_json = {**EMISSIONS, "emissions": [
+        *EMISSIONS["emissions"][1:], {"pollutant": "NOx", "value": 700, "unit": "mg/Nm3"}]}
     db_session.commit()
     result = execute_agent_4(db_session, analysis.id)
 
@@ -201,12 +207,48 @@ def test_missing_agent_3_is_an_error(db_session, analysis):
 def test_invalid_agent_3_output_is_an_error(db_session, analysis):
     add_output(db_session, analysis, AgentCode.EMISSION, EMISSIONS)
     add_output(db_session, analysis, AgentCode.VERIFICATION,
-               {"inconsistencies": [{"type": "x", "severity": "huge"}]})
+               {**VERIFICATION, "sensor_values": {"NOx": 420}})  # field not in Agent 3 schema
 
     with pytest.raises(Agent4Error, match="Invalid input"):
         execute_agent_4(db_session, analysis.id)
 
     assert scoring_row(db_session, analysis).status == AgentStatus.ERROR
+
+
+def test_unexpected_scoring_error_sets_the_row_to_error(db_session, analysis, monkeypatch):
+    add_output(db_session, analysis, AgentCode.EMISSION, EMISSIONS)
+    add_output(db_session, analysis, AgentCode.VERIFICATION, VERIFICATION)
+
+    def crash(*args, **kwargs):
+        raise RuntimeError("bug in the scoring")
+    monkeypatch.setattr("app.services.agent_4_service.run_agent_4", crash)
+
+    with pytest.raises(Agent4Error, match="failed unexpectedly"):
+        execute_agent_4(db_session, analysis.id)
+
+    execution = scoring_row(db_session, analysis)
+    assert execution.status == AgentStatus.ERROR  # not left in PROCESSING
+    assert "bug in the scoring" in execution.error_message
+    assert execution.finished_at is not None
+
+
+def test_save_error_keeps_nothing_and_sets_the_row_to_error(db_session, analysis, monkeypatch):
+    add_output(db_session, analysis, AgentCode.EMISSION, EMISSIONS)
+    add_output(db_session, analysis, AgentCode.VERIFICATION, VERIFICATION)
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("database is down")
+    monkeypatch.setattr("app.services.agent_4_service._save_criterion_results", fail)
+
+    with pytest.raises(Agent4Error, match="could not save"):
+        execute_agent_4(db_session, analysis.id)
+
+    execution = scoring_row(db_session, analysis)
+    assert execution.status == AgentStatus.ERROR
+    assert execution.output_json is None
+    db_session.refresh(analysis)
+    assert analysis.global_score is None
+    assert analysis.recommendation is None
 
 
 def test_standard_without_extracted_criteria_is_an_error(db_session, analysis):

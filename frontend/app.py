@@ -58,6 +58,39 @@ async def register(request: Request):
     )
 
 
+@app.get("/forgot-password", response_class=HTMLResponse)
+async def forgot_password(request: Request):
+    return render_factory(request, "forgot_password.html", "Forgot password")
+
+
+@app.get("/reset-password", response_class=HTMLResponse)
+async def reset_password(request: Request):
+    """Opened from the emailed link; the token is read by the page script."""
+    return render_factory(request, "reset_password.html", "Reset password")
+
+
+FACTORY_PASSWORD_RULE = "At least 8 characters."
+ADMIN_PASSWORD_RULE = (
+    "At least 12 characters, with an upper case letter, a lower case letter, a digit and a symbol."
+)
+
+
+@app.get("/admin/password", response_class=HTMLResponse)
+async def admin_password(request: Request):
+    return render_factory(
+        request, "admin/password.html", "Change password",
+        active_page="password", password_rule=ADMIN_PASSWORD_RULE,
+    )
+
+
+@app.get("/factory/password", response_class=HTMLResponse)
+async def factory_password(request: Request):
+    return render_factory(
+        request, "factory/password.html", "Change password",
+        active_page="password", password_rule=FACTORY_PASSWORD_RULE,
+    )
+
+
 @app.get("/admin", include_in_schema=False)
 async def admin_root():
     return RedirectResponse(url="/admin/dashboard", status_code=303)
@@ -68,7 +101,7 @@ async def admin_dashboard(request: Request):
     return render_factory(
         request,
         "admin/dashboard.html",
-        "Tableau de bord",
+        "Dashboard",
         active_page="admin_dashboard",
     )
 
@@ -78,7 +111,7 @@ async def admin_standards(request: Request):
     return render_factory(
         request,
         "admin/standards.html",
-        "Normes",
+        "Standards",
         active_page="admin_standards",
     )
 
@@ -88,7 +121,7 @@ async def admin_standard_detail(request: Request, standard_id: int):
     return render_factory(
         request,
         "admin/standard_detail.html",
-        "Détail de la norme",
+        "Standard details",
         active_page="admin_standards",
         standard_id=standard_id,
     )
@@ -104,7 +137,7 @@ async def admin_standard_version_detail(
     return render_factory(
         request,
         "admin/standard_version_detail.html",
-        "Détail de la version",
+        "Version details",
         active_page="admin_standards",
         standard_id=standard_id,
         version_number=version_number,
@@ -115,10 +148,9 @@ async def admin_standard_version_detail(
 async def admin_requests(request: Request):
     return render_factory(
         request,
-        "admin/unavailable.html",
-        "Demandes",
+        "admin/requests.html",
+        "Requests",
         active_page="admin_requests",
-        section_title="Demandes",
     )
 
 

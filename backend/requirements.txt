@@ -19,6 +19,11 @@ email-validator==2.2.0
 pdfplumber==0.11.4
 pandas==2.2.3
 
+# ═══ AI ═══
+# ollama==0.4.7  # LLM client of Agent 1 (criteria) and Agent 3 (permit, inspection); works with httpx 0.27
+# The AI is optional: ollama is installed by requirements-ai.txt, used by docker-compose.ai.yml.
+# Having it here too made the AI image fail (ollama 0.3.3 and 0.4.7 together).
+
 # ═══ Utils ═══
 loguru==0.7.2
 python-dotenv==1.0.1
@@ -27,6 +32,7 @@ python-dotenv==1.0.1
 pytest==8.3.3
 httpx==0.27.2
 pytest-asyncio==0.24.0
+reportlab==4.2.5  # builds the PDF fixtures of the Agent 2 tests
 
 # code quality
 ruff==0.7.0

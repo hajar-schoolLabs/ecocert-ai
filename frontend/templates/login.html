@@ -13,7 +13,11 @@
         <div class="invalid-feedback">Please enter a valid email address.</div>
     </div>
     <div class="mb-4">
-        <label class="form-label" for="password">Password</label>
+        {# <label class="form-label" for="password">Password</label> #}
+        <div class="auth-label-row">
+            <label class="form-label" for="password">Password</label>
+            <a href="/forgot-password">Forgot password?</a>
+        </div>
         <input class="form-control" type="password" id="password" name="password" autocomplete="current-password" required>
         <div class="invalid-feedback">Please enter your password.</div>
     </div>

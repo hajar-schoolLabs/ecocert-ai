@@ -11,6 +11,9 @@ const ENDPOINTS = {
   register: "/api/auth/register",
   login: "/api/auth/login",
   me: "/api/auth/me",
+  forgotPassword: "/api/auth/forgot-password",
+  resetPassword: "/api/auth/reset-password",
+  changePassword: "/api/auth/change-password",
   myFactory: "/api/factories/me",
   publishedStandards: "/api/standards/published",
   standards: "/api/standards/",
@@ -128,6 +131,24 @@ const API = {
     return request(ENDPOINTS.register, { method: "POST", json: account, signedIn: false });
   },
   getMe: () => request(ENDPOINTS.me),
+  /** Always the same answer, whether the email has an account or not. */
+  forgotPassword(email) {
+    return request(ENDPOINTS.forgotPassword, { method: "POST", json: { email }, signedIn: false });
+  },
+  /** Signed-in user (admin or factory): the current password is checked again. */
+  changePassword(currentPassword, newPassword) {
+    return request(ENDPOINTS.changePassword, {
+      method: "POST",
+      json: { current_password: currentPassword, new_password: newPassword },
+    });
+  },
+  resetPassword(token, password) {
+    return request(ENDPOINTS.resetPassword, {
+      method: "POST",
+      json: { token, password },
+      signedIn: false,
+    });
+  },
 
   getMyFactory: () => request(ENDPOINTS.myFactory),
   updateMyFactory: (factory) => request(ENDPOINTS.myFactory, { method: "PUT", json: factory }),

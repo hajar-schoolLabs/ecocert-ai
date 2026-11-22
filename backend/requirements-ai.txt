@@ -5,4 +5,7 @@
 # CrewAI + Ollama
 # crewai==0.76.0
 # crewai-tools==0.13.2
-ollama==0.3.3
+# ollama==0.3.3
+# 0.4+ is needed: Agent 3 sends a JSON schema as "format". Tested with Agents 1 and 3.
+ollama==0.4.7
+crewai==0.76.0
