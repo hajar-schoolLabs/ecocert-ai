@@ -165,7 +165,8 @@ async def run_agent_5(
             "Agent 5 decision does not match Agent 4 decision"
         )
 
-    logger.info(f"✅ Agent 5 success - report generated")
+    # logger.info(f"✅ Agent 5 success - report generated")
+    logger.info("✅ Agent 5 success - report generated")  # no placeholder: plain string
     logger.info(f"   Recommendation: {report.recommendation}")
     logger.info(f"   Decision: {report.decision}")
     logger.info(f"   Analysis points: {len(report.analysis)}")
