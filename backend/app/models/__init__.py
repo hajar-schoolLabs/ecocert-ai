@@ -12,3 +12,11 @@ from app.models.criterion_result import CriterionResult
 from app.models.decision import Decision
 from app.models.analysis_document import AnalysisDocument
 from app.models.application_status_history import ApplicationStatusHistory
+
+# These imports load every model, so SQLAlchemy and Alembic know all the tables.
+# __all__ says they are exported on purpose (ruff reported them as unused).
+__all__ = [
+    "User", "Factory", "Standard", "StandardVersion", "Criterion", "RequiredDocument",
+    "Application", "Document", "Analysis", "AgentExecution", "CriterionResult",
+    "Decision", "AnalysisDocument", "ApplicationStatusHistory",
+]
