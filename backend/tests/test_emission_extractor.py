@@ -130,14 +130,24 @@ def test_docx_is_rejected(tmp_path):
         extract_emission_report(f)
 
 
+# summarize_sensor_logs was replaced by Agent 3's calculation (see run_agent2.summarize_with_agent_3).
+# def test_sensor_log_summary_real_file():
+#     from app.agents.sensor_summary import summarize_sensor_logs
+#     r = summarize_sensor_logs(FIX / "atlas_cement_sensor_logs.csv")
+#     assert r.status == "OK" and r.rows == 365
+#     assert [s.name for s in r.pollutants] == ["NOx", "SO2", "PM"]
+#     assert all(s.count == 365 and s.mean is not None for s in r.pollutants)
+#     assert [s.name for s in r.other_columns] == ["temperature", "flow_rate"]
+#     assert r.period.start.isoformat() == "2024-01-01" and r.period.end.isoformat() == "2024-12-30"
+
+
 def test_sensor_log_summary_real_file():
-    from app.agents.sensor_summary import summarize_sensor_logs
-    r = summarize_sensor_logs(FIX / "atlas_cement_sensor_logs.csv")
-    assert r.status == "OK" and r.rows == 365
-    assert [s.name for s in r.pollutants] == ["NOx", "SO2", "PM"]
-    assert all(s.count == 365 and s.mean is not None for s in r.pollutants)
-    assert [s.name for s in r.other_columns] == ["temperature", "flow_rate"]
-    assert r.period.start.isoformat() == "2024-01-01" and r.period.end.isoformat() == "2024-12-30"
+    from app.agents.run_agent2 import summarize_with_agent_3
+    r = summarize_with_agent_3(FIX / "atlas_cement_sensor_logs.csv")
+    assert r["status"] == "OK"
+    assert [p["name"] for p in r["pollutants"]] == ["NOx", "SO2", "PM"]
+    assert all(p["mean"] is not None and p["unit"] == "mg/Nm3" for p in r["pollutants"])
+    assert r["period"] == {"start": "2024-01-01", "end": "2024-12-30"}
 
 
 def test_sensor_csv_refused_by_emission_extractor():
