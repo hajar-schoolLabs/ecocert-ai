@@ -424,12 +424,32 @@ def test_weights_must_add_up_to_100():
 
 
 # ─── Input validation (schemas of Agents 1, 2 and 3) ───
-def test_missing_main_pollutant_key_in_criteria_is_refused():
+# def test_missing_main_pollutant_key_in_criteria_is_refused():
+#     criteria = copy.deepcopy(CRITERIA)
+#     del criteria["pollutants"]["PM"]
+#
+#     with pytest.raises(ValidationError):
+#         score(criteria=criteria)
+# The Agent 1 schema now fills a missing main pollutant with None (no limit
+# found), so the standard is accepted and that pollutant is not scored.
+def test_missing_main_pollutant_key_in_criteria_has_no_limit():
     criteria = copy.deepcopy(CRITERIA)
     del criteria["pollutants"]["PM"]
 
-    with pytest.raises(ValidationError):
-        score(criteria=criteria)
+    result = score(criteria=criteria)
+
+    assert [c.code for c in result.criteria_results if c.code == "PM"] == []
+
+
+def test_unknown_permit_flag_keeps_the_permit_required():
+    criteria = copy.deepcopy(CRITERIA)
+    criteria["permit_required"] = None
+    verification = good_verification()
+    verification["documents"] = [d for d in verification["documents"] if d["type"] != "permit"]
+
+    result = score(criteria=criteria, verification=verification)
+
+    assert "permit" in result.blocking_criteria
 
 
 def test_agent_3_output_with_unknown_field_is_refused():

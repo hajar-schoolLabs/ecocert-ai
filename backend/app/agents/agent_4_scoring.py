@@ -236,14 +236,19 @@ def run_agent_4(
     # 3. Permit
     permit = _find_document(checks, "permit")
     permit_status = permit.status.lower() if permit else MISSING_STATUS
+    # Agent 1 may now return null (unknown). Same rule as the required documents
+    # at publish (standard_service): the permit is required unless Agent 1 said false.
+    permit_required = standard.permit_required is not False
     if permit_status in PERMIT_VALID_STATUSES:
         permit_points = weights.permit
-    elif permit_status == MISSING_STATUS and not standard.permit_required:
+    # elif permit_status == MISSING_STATUS and not standard.permit_required:
+    elif permit_status == MISSING_STATUS and not permit_required:
         permit_points = weights.permit
     elif permit_status == MISSING_STATUS or permit_status in PERMIT_EXPIRED_STATUSES:
         permit_points = 0.0
         non_compliant.append("permit")
-        if standard.permit_required:
+        # if standard.permit_required:
+        if permit_required:
             blocking_criteria.append("permit")
     else:
         # needs_review: expiry date not found, unreadable document, other factory name...
@@ -255,7 +260,9 @@ def run_agent_4(
     inspection = _find_document(checks, "inspection_report")
     inspection_status = inspection.status.lower() if inspection else MISSING_STATUS
     if inspection_status == MISSING_STATUS:
-        if standard.inspection_required:
+        # if standard.inspection_required:
+        # The inspection report is required only when Agent 1 said true (null = optional).
+        if standard.inspection_required is True:
             inspection_points = 0.0
             needs_review.append("inspection")
         else:
