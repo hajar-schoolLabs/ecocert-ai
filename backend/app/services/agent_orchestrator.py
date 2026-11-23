@@ -60,6 +60,21 @@ async def run_application_pipeline(
     evaluation_date: date | None = None,
 ) -> dict:
     """Run the complete certification pipeline for one submitted application."""
+    # The pipeline is split in 2 steps so the Celery worker can run the agents
+    # in its own process (app/workers/tasks.py):
+    #   1. start_application_analysis: checks, new analysis, status PROCESSING
+    #   2. run_analysis_agents: Agents 2 -> 3 -> 4 -> 5 on that analysis
+    # Without the worker, both steps run here one after the other (same result).
+    analysis = start_application_analysis(db, application_id, triggered_by)
+    return await run_analysis_agents(db, analysis.id, triggered_by, evaluation_date)
+
+
+def start_application_analysis(
+    db: Session,
+    application_id: int,
+    triggered_by: int,
+) -> Analysis:
+    """Create the next analysis attempt and set the application to PROCESSING."""
     application = db.get(Application, application_id)
     if application is None:
         raise ValueError(f"Application {application_id} not found")
@@ -111,6 +126,22 @@ async def run_application_pipeline(
     _change_status(db, application, ApplicationStatus.PROCESSING, triggered_by,
                    f"Analysis {attempt_number} started")
     db.commit()
+    return analysis
+
+
+async def run_analysis_agents(
+    db: Session,
+    analysis_id: int,
+    triggered_by: int,
+    evaluation_date: date | None = None,
+) -> dict:
+    """Run Agents 2 to 5 on an analysis created by start_application_analysis."""
+    analysis = db.get(Analysis, analysis_id)
+    if analysis is None:
+        raise ValueError(f"Analysis {analysis_id} not found")
+    application = analysis.application
+    application_id = application.id
+    attempt_number = analysis.attempt_number
 
     plan = _build_crewai_plan()
     # logger.info(
