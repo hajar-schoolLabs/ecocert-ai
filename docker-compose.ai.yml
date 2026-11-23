@@ -7,7 +7,38 @@ services:
     environment:
       AI_ENABLED: "true"
       OLLAMA_HOST: http://ollama:11434
+      # The analysis is queued in Redis and run by the worker below
+      USE_WORKER: "true"
     depends_on:
+      ollama:
+        condition: service_healthy
+
+  # Celery worker: runs Agents 2 -> 3 -> 4 -> 5 outside the API.
+  # Same image and settings as the backend; one analysis at a time
+  # (mistral on CPU is the bottleneck).
+  worker:
+    build:
+      context: ./backend
+      args:
+        REQUIREMENTS_FILE: requirements-ai.txt
+    container_name: ecocert_worker
+    command: celery -A app.workers.celery_app worker --loglevel=info --concurrency=1
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      SECRET_KEY: ${SECRET_KEY:-dev-only-change-this-secret}
+      AI_ENABLED: "true"
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-ecocert}:${POSTGRES_PASSWORD:-ecocert_dev_password}@db:5432/${POSTGRES_DB:-ecocert}
+      REDIS_URL: redis://redis:6379/0
+      OLLAMA_HOST: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-mistral:7b}
+    volumes:
+      - ./backend:/app
+      - ./storage:/app/storage
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
       ollama:
         condition: service_healthy
 
