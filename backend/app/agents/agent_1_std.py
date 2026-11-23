@@ -89,6 +89,62 @@ def _select_relevant_text(text: str, max_chars: int = 12000) -> str:
     return result
 
 
+def _close_open_structures(text: str) -> str:
+    """Add the missing closing quotes, } and ] of a JSON cut by num_predict."""
+    stack: list[str] = []
+    in_string = False
+    escaped = False
+    for char in text:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+        elif char == '"':
+            in_string = True
+        elif char in "{[":
+            stack.append("}" if char == "{" else "]")
+        elif char in "}]" and stack:
+            stack.pop()
+    closed = text + ('"' if in_string else "")
+    closed = re.sub(r"[,:]\s*$", "", closed.rstrip())
+    return closed + "".join(reversed(stack))
+
+
+def _parse_json_object(raw_content: str) -> dict:
+    """
+    Read the JSON object returned by the LLM, even when it is slightly broken:
+    markdown fences (```json ... ```), a trailing comma, or closing } ] missing
+    because the answer was cut. Raises ValueError when no object can be read.
+    """
+    content = (raw_content or "").strip()
+    if content.startswith("```"):
+        content = re.sub(r"^```(?:json)?\s*", "", content, flags=re.IGNORECASE)
+        content = re.sub(r"\s*```$", "", content).strip()
+    start = content.find("{")
+    if start < 0:
+        raise ValueError("LLM returned invalid JSON: no JSON object found")
+    content = content[start:]
+
+    def without_trailing_commas(text: str) -> str:
+        return re.sub(r",\s*([}\]])", r"\1", text)
+
+    candidates = [content, without_trailing_commas(content)]
+    candidates.append(without_trailing_commas(_close_open_structures(candidates[-1])))
+    last_error: Exception | None = None
+    for candidate in candidates:
+        try:
+            parsed, _ = json.JSONDecoder().raw_decode(candidate)
+        except json.JSONDecodeError as exc:
+            last_error = exc
+            continue
+        if isinstance(parsed, dict):
+            return parsed
+    raise ValueError(f"LLM returned invalid JSON: {last_error}")
+
+
 def run_agent_1(document_text: str) -> StandardCriteria:
     """
     Execute Agent 1 on the extracted PDF text.
@@ -134,12 +190,20 @@ def run_agent_1(document_text: str) -> StandardCriteria:
     logger.debug(f"Raw LLM response: {raw_content[:500]}...")
 
     # Parse JSON
+    # try:
+    #     parsed = json.loads(raw_content)
+    # except json.JSONDecodeError as e:
+    #     logger.error(f"❌ Invalid JSON from LLM: {e}")
+    #     logger.error(f"Raw content: {raw_content}")
+    #     raise ValueError(f"LLM returned invalid JSON: {e}")
+    # _parse_json_object also accepts markdown fences, a trailing comma and a
+    # JSON cut by num_predict (the cases tested in test_agent_1_schema.py).
     try:
-        parsed = json.loads(raw_content)
-    except json.JSONDecodeError as e:
+        parsed = _parse_json_object(raw_content)
+    except ValueError as e:
         logger.error(f"❌ Invalid JSON from LLM: {e}")
         logger.error(f"Raw content: {raw_content}")
-        raise ValueError(f"LLM returned invalid JSON: {e}")
+        raise
 
     # Validate with Pydantic
     try:
