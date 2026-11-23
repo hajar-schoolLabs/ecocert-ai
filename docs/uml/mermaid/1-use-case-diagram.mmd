@@ -1,0 +1,70 @@
+---
+title: EcoCert AI - Use case diagram
+---
+flowchart LR
+    %% Actors: Visitor and Factory on the left, Administrator and Ollama on the right
+    visitor(["👤 Visitor"]):::actor
+    factory(["👤 Factory"]):::actor
+
+    subgraph SYSTEM["EcoCert AI platform"]
+        direction TB
+
+        subgraph PUBLIC["Public space"]
+            direction TB
+            P1(["Browse published standards"])
+            P2(["Search certified factories"])
+            P3(["View a factory certificate"])
+        end
+
+        subgraph ACCOUNT["Account"]
+            direction TB
+            A1(["Register a factory account"])
+            A2(["Sign in"])
+            A3(["Reset / change password"])
+        end
+
+        subgraph FACTORY["Factory space"]
+            direction TB
+            F1(["Manage factory profile"])
+            F2(["Create a request · draft"])
+            F3(["Upload documents<br/>emission · permit · sensors · inspection"])
+            F4(["Submit / resubmit a request"])
+            F5(["Cancel or withdraw a request"])
+            F6(["Follow progress, history and result"])
+        end
+
+        subgraph ADMIN["Admin space"]
+            direction TB
+            D1(["Manage standards and versions"])
+            D2(["Extract criteria · Agent 1"])
+            D3(["Publish / close a version"])
+            D4(["Review submitted requests"])
+            D5(["Launch the analysis · Agents 2 → 5"])
+            D6(["Read agent results and report"])
+            D7(["Take the final decision"])
+        end
+    end
+
+    admin(["👤 Administrator"]):::actor
+    llm(["🤖 Ollama · mistral:7b"]):::system
+
+    visitor --- P1 & P2 & P3 & A1
+    factory --- A2 & A3
+    factory --- F1 & F2 & F3 & F4 & F5 & F6
+
+    D1 & D2 & D3 & D4 & D5 & D6 & D7 --- admin
+    A2 --- admin
+    admin ~~~ llm
+    D2 -. "«include»" .-> llm
+    D5 -. "«include»" .-> llm
+
+    F4 -. "«include»" .-> F3
+    D3 -. "«include»" .-> D2
+
+    classDef actor fill:#0f5132,stroke:#0a3622,color:#ffffff,font-weight:bold
+    classDef system fill:#3d2c8d,stroke:#241a5c,color:#ffffff,font-weight:bold
+    style SYSTEM fill:#fcfcfd,stroke:#343a40,stroke-width:2px
+    style PUBLIC fill:#eef6ff,stroke:#5b8def,stroke-width:2px
+    style ACCOUNT fill:#f5f5f5,stroke:#8a8a8a,stroke-width:2px
+    style FACTORY fill:#eefaf1,stroke:#2f9e5b,stroke-width:2px
+    style ADMIN fill:#fff6e8,stroke:#e0952b,stroke-width:2px

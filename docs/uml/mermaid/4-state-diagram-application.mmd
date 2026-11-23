@@ -1,0 +1,57 @@
+---
+title: EcoCert AI - State diagram of a certification request
+---
+stateDiagram-v2
+    direction LR
+
+    [*] --> DRAFT : Factory creates the request
+    DRAFT --> [*] : Delete / cancel draft (no history)
+    DRAFT --> PENDING : Submit (all required documents)
+
+    PENDING --> CANCELLED : Cancel (before any analysis)
+    PENDING --> PROCESSING : Admin launches the analysis
+    PENDING --> WITHDRAWN : Withdraw (after a correction cycle)
+
+    PROCESSING --> ANALYSIS_COMPLETED : Agents 2 → 5 completed
+    PROCESSING --> ERROR : An agent failed
+
+    ERROR --> PROCESSING : Admin runs the analysis again
+    ERROR --> WITHDRAWN : Factory withdraws
+
+    ANALYSIS_COMPLETED --> CERTIFIED : Decision GRANTED
+    ANALYSIS_COMPLETED --> CONDITIONALLY_CERTIFIED : Decision CONDITIONAL
+    ANALYSIS_COMPLETED --> REJECTED : Decision REJECTED
+    ANALYSIS_COMPLETED --> NEEDS_REVISION : Decision CORRECTIONS_REQUESTED
+    ANALYSIS_COMPLETED --> WITHDRAWN : Factory withdraws
+
+    NEEDS_REVISION --> PENDING : Factory uploads new documents and resubmits
+    NEEDS_REVISION --> PROCESSING : Admin analyses again
+    NEEDS_REVISION --> WITHDRAWN : Factory withdraws
+
+    CERTIFIED --> [*]
+    CONDITIONALLY_CERTIFIED --> [*]
+    REJECTED --> [*]
+    CANCELLED --> [*]
+    WITHDRAWN --> [*]
+
+    note right of DRAFT
+        Visible only to the factory.
+        Not shown to the admin and
+        not written in the history.
+    end note
+    note right of CERTIFIED
+        Shown on the public site
+        until valid_until.
+    end note
+
+    classDef draft fill:#e9ecef,stroke:#6c757d,color:#212529
+    classDef work fill:#fff3cd,stroke:#e0952b,color:#5c3d00
+    classDef good fill:#d1f2dc,stroke:#2f9e5b,color:#0a3622,font-weight:bold
+    classDef bad fill:#f8d7da,stroke:#c0392b,color:#58151c,font-weight:bold
+    classDef stop fill:#dee2e6,stroke:#495057,color:#212529
+
+    class DRAFT draft
+    class PENDING,PROCESSING,ANALYSIS_COMPLETED,NEEDS_REVISION work
+    class CERTIFIED,CONDITIONALLY_CERTIFIED good
+    class REJECTED,ERROR bad
+    class CANCELLED,WITHDRAWN stop

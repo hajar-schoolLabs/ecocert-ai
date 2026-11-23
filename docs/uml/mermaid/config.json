@@ -1,0 +1,45 @@
+{
+  "theme": "base",
+  "themeVariables": {
+    "fontFamily": "Segoe UI, Helvetica, Arial, sans-serif",
+    "fontSize": "16px",
+    "primaryColor": "#e8f4ec",
+    "primaryBorderColor": "#2f9e5b",
+    "primaryTextColor": "#14281d",
+    "lineColor": "#495057",
+    "secondaryColor": "#fff6e8",
+    "tertiaryColor": "#eef6ff",
+    "actorBkg": "#0f5132",
+    "actorTextColor": "#ffffff",
+    "actorBorder": "#0a3622",
+    "signalColor": "#343a40",
+    "noteBkgColor": "#fff3cd",
+    "noteBorderColor": "#e0952b",
+    "labelBoxBkgColor": "#e8f4ec",
+    "activationBkgColor": "#d1f2dc",
+    "labelTextColor": "#212529",
+    "loopTextColor": "#212529",
+    "labelBoxBorderColor": "#2f9e5b",
+    "sequenceNumberColor": "#ffffff"
+  },
+  "flowchart": {
+    "curve": "basis",
+    "padding": 18,
+    "nodeSpacing": 45,
+    "rankSpacing": 60,
+    "htmlLabels": true,
+    "wrappingWidth": 300
+  },
+  "sequence": {
+    "mirrorActors": true,
+    "showSequenceNumbers": true,
+    "boxMargin": 12,
+    "messageMargin": 40
+  },
+  "class": {
+    "hideEmptyMembersBox": true
+  },
+  "state": {
+    "padding": 12
+  }
+}

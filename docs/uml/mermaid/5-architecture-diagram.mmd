@@ -1,0 +1,64 @@
+---
+title: EcoCert AI - Technical architecture (Docker Compose)
+---
+flowchart LR
+    subgraph USERS["Users"]
+        direction TB
+        V(["👤 Visitor"]):::actor
+        F(["👤 Factory"]):::actor
+        A(["👤 Administrator"]):::actor
+    end
+
+    subgraph DOCKER["Docker Compose"]
+        direction LR
+
+        subgraph FRONT["frontend · :8080"]
+            direction TB
+            FE["FastAPI + Jinja templates<br/>Bootstrap · vanilla JS<br/>public · factory · admin pages"]
+        end
+
+        subgraph BACK["backend · :8000"]
+            direction TB
+            API["FastAPI REST API<br/>/api/auth · /api/applications<br/>/api/standards · /api/admin<br/>/api/agents · /api/public"]
+            SEC["JWT auth · bcrypt<br/>role ADMIN / FACTORY"]
+            SVC["Services<br/>application · standard<br/>decision · storage"]
+            ORC["Agent orchestrator<br/>start_application_analysis<br/>run_analysis_agents"]
+            API --> SEC --> SVC
+            API --> ORC
+        end
+
+        subgraph WORK["worker · Celery"]
+            direction TB
+            WK["run_analysis task<br/>workflow.run_workflow"]
+            AG["Agents 2 · 3 · 4 · 5"]
+            WK --> AG
+        end
+
+        DB[("PostgreSQL 16<br/>ecocert_db · :5432<br/>Alembic migrations")]:::store
+        RD[("Redis 7<br/>broker · :6379")]:::store
+        OL["Ollama · :11434<br/>mistral:7b (CPU)"]:::ai
+        ST[["storage/<br/>standards · applications<br/>PDF and CSV files"]]:::store
+        ADM["Adminer · :8081"]:::tool
+    end
+
+    V & F & A -- HTTPS / browser --> FE
+    FE -- "fetch JSON + JWT" --> API
+    SVC -- SQLAlchemy --> DB
+    SVC -- "upload / read" --> ST
+    ORC -- "queue analysis id" --> RD
+    RD -- "deliver task" --> WK
+    AG -- "read / write results" --> DB
+    AG -- "read documents" --> ST
+    AG -- "Agents 3 and 5 prompts" --> OL
+    API -- "Agent 1 (criteria)" --> OL
+    ADM --> DB
+
+    classDef actor fill:#0f5132,stroke:#0a3622,color:#ffffff,font-weight:bold
+    classDef store fill:#e7f1ff,stroke:#3b6fd8,color:#0b2a6b
+    classDef ai fill:#3d2c8d,stroke:#241a5c,color:#ffffff,font-weight:bold
+    classDef tool fill:#f1f3f5,stroke:#868e96,color:#343a40
+    style DOCKER fill:#fbfcfe,stroke:#1d63ed,stroke-width:2px,stroke-dasharray: 6 4
+    style FRONT fill:#eefaf1,stroke:#2f9e5b,stroke-width:2px
+    style BACK fill:#fff6e8,stroke:#e0952b,stroke-width:2px
+    style WORK fill:#fdeff4,stroke:#d6336c,stroke-width:2px
+    style USERS fill:#ffffff,stroke:#adb5bd

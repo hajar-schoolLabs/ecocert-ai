@@ -1,0 +1,151 @@
+---
+title: EcoCert AI - Class diagram (data model)
+---
+classDiagram
+    direction TB
+
+    class User {
+        +int id
+        +string name
+        +string email
+        +string password_hash
+        +UserRole role
+        +bool is_active
+        +datetime created_at
+    }
+    class Factory {
+        +int id
+        +int user_id
+        +string name
+        +string sector
+        +string country
+        +string address
+        +string technical_contact
+        +string phone
+    }
+    class Standard {
+        +int id
+        +string name
+        +string description
+        +string sector
+        +int created_by
+        +datetime created_at
+    }
+    class StandardVersion {
+        +int id
+        +int standard_id
+        +int version_number
+        +StandardStatus status
+        +string source_document_key
+        +json extracted_criteria
+        +json scoring_rules
+        +int validated_by
+        +datetime published_at
+    }
+    class Criterion {
+        +int id
+        +string code
+        +string label
+        +string operator
+        +decimal threshold_value
+        +string unit
+        +string comparison_basis
+        +decimal weight
+        +bool is_blocking
+    }
+    class RequiredDocument {
+        +int id
+        +DocumentType document_type
+        +bool is_required
+    }
+    class Application {
+        +int id
+        +int factory_id
+        +int standard_version_id
+        +ApplicationStatus status
+        +datetime created_at
+        +datetime submitted_at
+        +datetime updated_at
+    }
+    class Document {
+        +int id
+        +DocumentType document_type
+        +string original_filename
+        +string storage_key
+        +string mime_type
+        +int size_bytes
+        +string sha256
+        +datetime uploaded_at
+        +datetime superseded_at
+    }
+    class ApplicationStatusHistory {
+        +int id
+        +ApplicationStatus from_status
+        +ApplicationStatus to_status
+        +int changed_by
+        +datetime changed_at
+        +string reason
+    }
+    class Analysis {
+        +int id
+        +int attempt_number
+        +int triggered_by
+        +AnalysisStatus status
+        +decimal global_score
+        +Recommendation recommendation
+        +text report
+        +text error_message
+        +datetime started_at
+        +datetime finished_at
+    }
+    class AnalysisDocument {
+        +int analysis_id
+        +int document_id
+    }
+    class AgentExecution {
+        +int id
+        +AgentCode agent_code
+        +AgentStatus status
+        +json output_json
+        +string model
+        +string prompt_version
+        +datetime started_at
+        +datetime finished_at
+    }
+    class CriterionResult {
+        +int id
+        +decimal declared_value
+        +decimal sensor_value
+        +decimal retained_value
+        +ComplianceStatus compliance_status
+        +decimal obtained_score
+        +decimal score_contribution
+        +text justification
+        +json evidence
+    }
+    class Decision {
+        +int id
+        +DecisionStatus decision
+        +text justification
+        +int decided_by
+        +datetime decided_at
+        +date valid_until
+    }
+
+    User "1" -- "0..1" Factory : owns
+    Standard "1" *-- "1..*" StandardVersion : versions
+    StandardVersion "1" *-- "0..*" Criterion : criteria
+    StandardVersion "1" *-- "0..*" RequiredDocument : requires
+    Factory "1" -- "0..*" Application : submits
+    StandardVersion "1" -- "0..*" Application : evaluated against
+    Application "1" *-- "0..*" Document : documents
+    Application "1" *-- "0..*" ApplicationStatusHistory : history
+    Application "1" *-- "0..*" Analysis : attempts
+    Analysis "1" *-- "0..*" AnalysisDocument : uses
+    Document "1" -- "0..*" AnalysisDocument : analysed in
+    Analysis "1" *-- "0..4" AgentExecution : agents 2-5
+    Analysis "1" *-- "0..*" CriterionResult : results
+    Criterion "1" -- "0..*" CriterionResult : evaluated by
+    Application "1" -- "0..*" Decision : decisions
+    Analysis "1" -- "0..1" Decision : decided on
+

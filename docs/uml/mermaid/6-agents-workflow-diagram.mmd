@@ -1,0 +1,61 @@
+---
+title: EcoCert AI - Workflow of the 5 AI agents
+---
+flowchart TB
+    subgraph STD["1 · Standard preparation (admin)"]
+        direction LR
+        PDF[/"Standard PDF<br/>(IFC, decree...)"/]:::doc
+        A1["<b>Agent 1 · Criteria</b><br/>pdfplumber + mistral:7b<br/>limits NOx, SO2, PM, HCl...<br/>permit / inspection required"]:::llm
+        CRIT[("StandardVersion<br/>extracted_criteria")]:::store
+        PUB{{"Admin checks<br/>and publishes"}}:::human
+        PDF --> A1 --> CRIT --> PUB
+    end
+
+    subgraph REQ["2 · Factory documents"]
+        direction LR
+        D1[/"Emission report<br/>PDF / CSV"/]:::doc
+        D2[/"Environmental permit<br/>PDF"/]:::doc
+        D3[/"Sensor logs<br/>CSV (daily)"/]:::doc
+        D4[/"Inspection report<br/>PDF"/]:::doc
+    end
+
+    subgraph PIPE["3 · Analysis pipeline (Celery worker)"]
+        direction TB
+        A2["<b>Agent 2 · Emissions</b><br/>rule-based extraction<br/>declared NOx / SO2 / PM + year<br/>→ EMISSION"]:::rule
+        A3["<b>Agent 3 · Verification</b><br/>mistral:7b facts with page citations<br/>permit validity · inspection violations<br/>sensor means vs declared values<br/>→ VERIFICATION"]:::llm
+        A4["<b>Agent 4 · Scoring</b><br/>deterministic rules<br/>pollutants 40 · coherence 20 · permit 15<br/>additional 10 · inspection 10 · history 5<br/>→ SCORING + criterion_result"]:::rule
+        A5["<b>Agent 5 · Report</b><br/>facts copied from Agents 3-4<br/>mistral:7b writes summary, analysis, conclusion<br/>→ REPORT"]:::llm
+        DEC["<b>Proposed decision</b><br/>blocking criterion → Rejected<br/>≥ 80 and nothing to review → Certified<br/>≥ 60 → Conditional · otherwise → Rejected"]:::rule2
+        A2 --> A3 --> A4 --> DEC --> A5
+    end
+
+    HUM{{"<b>Administrator decision</b><br/>GRANTED · CONDITIONAL<br/>REJECTED · CORRECTIONS_REQUESTED"}}:::human
+    OUT1(["CERTIFIED / CONDITIONALLY_CERTIFIED<br/>shown on the public site"]):::good
+    OUT2(["REJECTED"]):::bad
+    OUT3(["NEEDS_REVISION<br/>factory resubmits"]):::work
+    ERR(["ERROR<br/>admin runs again"]):::bad
+
+    PUB -- "published limits" --> A2
+    D1 --> A2
+    D2 & D4 --> A3
+    D3 --> A3
+    A5 --> HUM
+    HUM --> OUT1
+    HUM --> OUT2
+    HUM --> OUT3
+    OUT3 -. "new attempt" .-> A2
+    PIPE -. "any agent fails" .-> ERR
+    ERR -. "new attempt" .-> A2
+
+    classDef doc fill:#ffffff,stroke:#495057,color:#212529
+    classDef llm fill:#3d2c8d,stroke:#241a5c,color:#ffffff
+    classDef rule fill:#0b5ed7,stroke:#084298,color:#ffffff
+    classDef rule2 fill:#e7f1ff,stroke:#0b5ed7,color:#0b2a6b,stroke-width:2px
+    classDef store fill:#e7f1ff,stroke:#3b6fd8,color:#0b2a6b
+    classDef human fill:#ffc107,stroke:#b38600,color:#3d2c00,font-weight:bold
+    classDef good fill:#d1f2dc,stroke:#2f9e5b,color:#0a3622,font-weight:bold
+    classDef bad fill:#f8d7da,stroke:#c0392b,color:#58151c,font-weight:bold
+    classDef work fill:#fff3cd,stroke:#e0952b,color:#5c3d00
+    style STD fill:#f8f9fa,stroke:#6c757d,stroke-width:2px
+    style REQ fill:#eefaf1,stroke:#2f9e5b,stroke-width:2px
+    style PIPE fill:#fff6e8,stroke:#e0952b,stroke-width:2px

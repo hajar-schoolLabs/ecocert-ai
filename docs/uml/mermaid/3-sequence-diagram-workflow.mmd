@@ -1,0 +1,66 @@
+---
+title: EcoCert AI - Sequence diagram of the certification workflow
+---
+sequenceDiagram
+    autonumber
+    participant F as 🏭 Factory
+    participant A as 🧑‍💼 Administrator
+    participant UI as Frontend (Jinja)
+    participant API as FastAPI backend
+    participant DB as PostgreSQL
+    participant Q as Redis queue
+    participant W as Celery worker
+    participant L as Ollama (mistral:7b)
+
+    rect rgb(238, 250, 241)
+    Note over F,DB: 1. Request preparation (factory space)
+    F->>UI: Create request (choose a published standard)
+    UI->>API: POST /api/applications
+    API->>DB: INSERT application (DRAFT)
+    F->>UI: Upload emission, permit, sensors (CSV), inspection
+    UI->>API: POST /api/applications/{id}/documents
+    API->>DB: INSERT document (sha256, storage_key)
+    F->>UI: Submit
+    UI->>API: POST /api/applications/{id}/submit
+    API->>DB: Check required documents · status PENDING + history
+    end
+
+    rect rgb(255, 246, 232)
+    Note over A,L: 2. AI analysis (admin space, background worker)
+    A->>UI: Launch analysis
+    UI->>API: POST /api/agents/pipelines/applications/{id}/run
+    API->>DB: New analysis attempt · status PROCESSING + history
+    API->>Q: run_analysis(analysis_id, admin_id)
+    API-->>UI: 200 {"status": "queued"}
+    Q->>W: Deliver task
+    W->>DB: Agent 2 · read emission report (PDF/CSV) → EMISSION
+    W->>L: Agent 3 · extract permit / inspection facts
+    L-->>W: JSON facts with page citations
+    W->>DB: Agent 3 · documents + sensor checks → VERIFICATION
+    W->>DB: Agent 4 · score 0-100, decision, criterion results → SCORING
+    W->>L: Agent 5 · write the report text (facts from Agents 3-4)
+    L-->>W: factory_summary, analysis, conclusion
+    W->>DB: Agent 5 · report → REPORT · analysis COMPLETED
+    W->>DB: Application ANALYSIS_COMPLETED + history
+    loop Every 5 s while PROCESSING
+        UI->>API: GET /api/admin/applications/{id}
+        API->>DB: latest_analysis + agent statuses
+        API-->>UI: Progress of each agent
+    end
+    end
+
+    rect rgb(238, 246, 255)
+    Note over F,DB: 3. Human decision and publication
+    A->>UI: Read score, report and evidence
+    A->>UI: Decide (GRANTED / CONDITIONAL / REJECTED / CORRECTIONS_REQUESTED)
+    UI->>API: POST /api/admin/applications/{id}/decision
+    API->>DB: INSERT decision · status CERTIFIED / CONDITIONALLY_CERTIFIED / REJECTED / NEEDS_REVISION
+    API-->>UI: 201 Created
+    F->>UI: Follow result
+    UI->>API: GET /api/applications/{id}/result
+    API-->>UI: Score, report, decision
+    opt Certified and not expired
+        UI->>API: GET /api/public/factories
+        API-->>UI: Factory shown on the public site
+    end
+    end
