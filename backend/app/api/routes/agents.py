@@ -8,7 +8,7 @@ from app.core.dependencies import require_admin
 from app.models.enums import StandardStatus
 from app.models.user import User
 from app.services import standard_service
-from app.services import agent_5_service
+# from app.services import agent_5_service  # unused
 from app.agents.mocks.agent_5_mocks import ALL_SCENARIOS
 from app.agents.agent_5_report import run_agent_5
 from app.services.agent_orchestrator import run_application_pipeline
@@ -144,7 +144,8 @@ def verify_analysis(
     `evaluation_date` must be an ISO date string.
     Optional sensor configuration can be supplied.
     """
-    from app.services import agent_3_service, agent_2_service
+    # from app.services import agent_3_service, agent_2_service
+    from app.services import agent_3_service  # agent_2_service was unused
     from datetime import datetime
     from app.models import agent_execution, enums
 
