@@ -286,7 +286,11 @@ async function launchAnalysis(button) {
   progress.hidden = false;
   let failure = null;
   try {
-    await runAnalysis(id);
+    // await runAnalysis(id);
+    const result = await runAnalysis(id);
+    // With the Celery worker the API answers at once ("queued"): wait until the
+    // request leaves "Analysis in progress", showing each agent as it finishes.
+    if (result && result.status === "queued") await waitForAnalysis(id, cell);
   } catch (error) {
     failure = error.message;
   }
@@ -305,6 +309,25 @@ async function launchAnalysis(button) {
     return;
   }
   refreshStatus(id);
+}
+
+const POLL_DELAY_MS = 5000;
+const POLL_MAX_MS = 60 * 60 * 1000; // the worker stops a task after 1 hour
+
+/** Reads the request every 5 s while the worker runs the agents. */
+async function waitForAnalysis(id, cell) {
+  const started = Date.now();
+  while (Date.now() - started < POLL_MAX_MS) {
+    await new Promise((resolve) => setTimeout(resolve, POLL_DELAY_MS));
+    if (!cell.isConnected) return; // the admin closed the details or left the page
+    const detail = await getAdminApplication(id);
+    if (detail.status !== "PROCESSING") return;
+    cell.innerHTML = renderDetail(detail);
+    const progress = cell.querySelector("[data-analysis-progress]");
+    if (progress) progress.hidden = false;
+    cell.querySelectorAll("[data-run-analysis]").forEach((b) => UI.setBusy(b, true));
+  }
+  throw new Error("The analysis is still running. Refresh the page later to see the result.");
 }
 
 /** Updates the status badge of one row without closing its open details. */
