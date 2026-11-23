@@ -1,5 +1,5 @@
 """Unit tests for Agent 2 service layer (emission extraction persistence)."""
-from pathlib import Path
+# from pathlib import Path  # unused
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -8,7 +8,7 @@ import pytest
 from app.agents.output_schemas.agent_2_schema import Emission, EmissionReport, Period
 from app.models.agent_execution import AgentExecution
 from app.models.analysis import Analysis
-from app.models.document import Document
+# from app.models.document import Document  # unused
 from app.models.enums import AgentCode, AgentStatus, DocumentType
 from app.services import agent_2_service
 
