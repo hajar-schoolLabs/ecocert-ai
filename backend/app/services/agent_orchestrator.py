@@ -2,7 +2,7 @@
 import asyncio
 from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import Any
+# from typing import Any  # unused
 
 from loguru import logger
 from sqlalchemy.orm import Session

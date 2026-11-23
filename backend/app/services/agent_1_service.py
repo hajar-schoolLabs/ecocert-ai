@@ -1,6 +1,6 @@
 """Service layer: links Agent 1 to DB and stores extracted criteria."""
 import os
-from typing import Any
+# from typing import Any  # unused
 
 import pdfplumber
 from loguru import logger
