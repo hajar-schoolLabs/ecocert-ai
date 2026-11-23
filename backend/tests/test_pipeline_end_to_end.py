@@ -266,7 +266,10 @@ def test_the_admin_detail_shows_the_latest_analysis(
     assert latest["global_score"] is not None
     assert latest["recommendation"] in {"FAVORABLE", "CONDITIONAL", "UNFAVORABLE"}
     assert [a["code"] for a in latest["agents"]] == ["EMISSION", "VERIFICATION", "SCORING", "REPORT"]
-    assert latest["report"]["recommendation"] == "FAVORABLE"
+    # assert latest["report"]["recommendation"] == "FAVORABLE"
+    # Agent 5 now copies the recommendation of Agent 4 (not the fake LLM answer)
+    assert latest["report"]["recommendation"] == latest["recommendation"]
+    assert latest["report"]["score"] == round(latest["global_score"])
 
 
 def test_a_pdf_as_sensor_logs_gives_a_clear_error(db_session, admin, application, storage, fake_ollama):
