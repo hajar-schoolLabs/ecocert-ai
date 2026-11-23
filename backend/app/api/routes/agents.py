@@ -38,6 +38,8 @@ async def run_application_agent_pipeline(
             status_code=503,
             detail="AI features are disabled. Set AI_ENABLED=true and use the AI image.",
         )
+    if settings.USE_WORKER:
+        return _queue_application_pipeline(db, application_id, user.id)
     try:
         return await run_application_pipeline(
             db,
@@ -48,6 +50,52 @@ async def run_application_agent_pipeline(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+def _queue_application_pipeline(db: Session, application_id: int, user_id: int) -> dict:
+    """Create the analysis now, and let the Celery worker run Agents 2-5.
+
+    The answer comes back at once (status "queued"); the admin page then reads
+    the application until it leaves PROCESSING.
+    """
+    from app.services.agent_orchestrator import start_application_analysis
+    from app.workers.tasks import run_analysis
+
+    try:
+        analysis = start_application_analysis(db, application_id, triggered_by=user_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    try:
+        run_analysis.delay(analysis.id, user_id)
+    except Exception as exc:
+        # Redis not reachable: the analysis must not stay PROCESSING forever
+        _mark_queue_failure(db, analysis.id, user_id, exc)
+        raise HTTPException(
+            status_code=503,
+            detail="The analysis queue (Redis) is not reachable. Try again later.",
+        ) from exc
+    return {
+        "status": "queued",
+        "application_id": application_id,
+        "analysis_id": analysis.id,
+        "attempt_number": analysis.attempt_number,
+    }
+
+
+def _mark_queue_failure(db: Session, analysis_id: int, user_id: int, exc: Exception) -> None:
+    from datetime import datetime, timezone
+
+    from app.models.analysis import Analysis
+    from app.models.enums import AnalysisStatus, ApplicationStatus
+    from app.services.agent_orchestrator import _change_status
+
+    analysis = db.get(Analysis, analysis_id)
+    analysis.status = AnalysisStatus.ERROR
+    analysis.finished_at = datetime.now(timezone.utc)
+    analysis.error_message = f"Could not queue the analysis: {exc}"[:1000]
+    _change_status(db, analysis.application, ApplicationStatus.ERROR, user_id,
+                   "The analysis could not be queued (Redis not reachable)")
+    db.commit()
 
 
 @router.post("/standards/{standard_id}/versions/{version_number}/extract-criteria")
