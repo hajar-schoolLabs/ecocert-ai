@@ -19,8 +19,13 @@ class ReportResult(BaseModel):
     inconsistencies: List[str] = Field(
         default_factory=list, description="Detected inconsistencies (empty if none)"
     )
-    permit_status: Literal["valid", "expired", "missing"] = Field(
-        ..., description="'valid', 'expired', or 'missing'"
+    # permit_status: Literal["valid", "expired", "missing"] = Field(
+    #     ..., description="'valid', 'expired', or 'missing'"
+    # )
+    # "needs_review": Agent 3 found the permit but could not read its date or name
+    # (the same case Agent 4 sends to review).
+    permit_status: Literal["valid", "expired", "missing", "needs_review"] = Field(
+        ..., description="'valid', 'expired', 'missing', or 'needs_review'"
     )
     inspection_status: Literal["compliant", "non_compliant", "needs_review"] = Field(
         ..., description="'compliant', 'non_compliant', or 'needs_review'"

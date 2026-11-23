@@ -59,7 +59,8 @@ async def execute_agent_5_for_analysis(
     execution.output_json = None
     execution.error_message = None
     execution.model = "mistral:7b"
-    execution.prompt_version = "agent-5-v1"
+    # execution.prompt_version = "agent-5-v1"
+    execution.prompt_version = "agent-5-v2"  # facts from Agents 3-4, LLM writes the text
     execution.started_at = datetime.now(timezone.utc)
     execution.finished_at = None
     db.commit()

@@ -51,6 +51,133 @@ def _parse_report_json(raw_content: str) -> dict:
     raise ValueError("LLM returned invalid JSON: no valid report object found")
 
 
+# ─── Facts copied from Agents 3 and 4 (never written by the LLM) ───
+# With mistral the report failed: it copied the example of the prompt (score 92,
+# "FAVORABLE", "Certified") or wrote values outside the lists ("Not specified").
+# These fields are facts already computed by Agents 3 and 4, so the code fills
+# them and the LLM only writes the text (factory_summary, analysis, conclusion).
+DECISION_TO_RECOMMENDATION = {
+    "Certified": "FAVORABLE",
+    "Conditional": "CONDITIONAL",
+    "Rejected": "UNFAVORABLE",
+}
+# Agent 3 status values, the same sets Agent 4 uses (agent_4_schema.py)
+PERMIT_VALID_STATUSES = {"valid", "not_expired_on_evaluation_date"}
+PERMIT_EXPIRED_STATUSES = {"expired"}
+INSPECTION_CHECKED_STATUSES = {"facts_extracted", "compliant"}
+INSPECTION_FAILED_STATUSES = {"non_compliant"}
+# Entries of Agent 4 compliant / non_compliant lists that are not pollutants
+NOT_POLLUTANTS = {"permit", "inspection", "coherence", "documents", "history", "additional"}
+
+
+def _find_document(agent_3_output: dict, doc_type: str) -> dict | None:
+    for document in agent_3_output.get("documents") or []:
+        if isinstance(document, dict) and document.get("type") == doc_type:
+            return document
+    return None
+
+
+def _permit_status(agent_3_output: dict) -> str:
+    permit = _find_document(agent_3_output, "permit")
+    status = str((permit or {}).get("status") or "missing").lower()
+    if status in PERMIT_VALID_STATUSES:
+        return "valid"
+    if status in PERMIT_EXPIRED_STATUSES:
+        return "expired"
+    if status == "missing":
+        return "missing"
+    return "needs_review"  # date not found, other factory name, unreadable file...
+
+
+def _inspection_status(agent_3_output: dict) -> str:
+    inspection = _find_document(agent_3_output, "inspection_report")
+    if inspection is None:
+        return "needs_review"
+    status = str(inspection.get("status") or "").lower()
+    if status in INSPECTION_CHECKED_STATUSES and not inspection.get("violations"):
+        return "compliant"
+    if status in INSPECTION_CHECKED_STATUSES | INSPECTION_FAILED_STATUSES:
+        return "non_compliant"
+    return "needs_review"
+
+
+def _pollutant_lists(agent_4_output: dict) -> tuple[list[str], list[str]]:
+    """Compliant and non-compliant pollutants, as Agent 4 decided them."""
+    results = agent_4_output.get("criteria_results") or []
+    if results:
+        compliant = [r["code"] for r in results if r.get("compliance_status") == "COMPLIANT"]
+        non_compliant = [r["code"] for r in results if r.get("compliance_status") == "NON_COMPLIANT"]
+        return compliant, non_compliant
+    compliant = [c for c in agent_4_output.get("compliant") or [] if c not in NOT_POLLUTANTS]
+    non_compliant = [c for c in agent_4_output.get("non_compliant") or [] if c not in NOT_POLLUTANTS]
+    return compliant, non_compliant
+
+
+def _inconsistency_texts(agent_3_output: dict) -> list[str]:
+    """One sentence per inconsistency found by Agent 3."""
+    texts = []
+    for item in agent_3_output.get("inconsistencies") or []:
+        if not isinstance(item, dict):
+            continue
+        unit = item.get("declared_unit") or item.get("measured_unit") or ""
+        text = f"{item.get('type', 'inconsistency')}"
+        if item.get("pollutant"):
+            text += f" for {item['pollutant']}"
+        if item.get("declared") is not None or item.get("measured") is not None:
+            text += f": declared {item.get('declared')} {unit}, measured {item.get('measured')} {unit}".rstrip()
+        if item.get("severity"):
+            text += f" (severity: {item['severity']})"
+        if item.get("is_indicative"):
+            text += " - indicative only"
+        texts.append(text)
+    return texts
+
+
+def _facts_from_agents(agent_3_output: dict, agent_4_output: dict) -> dict:
+    """Report fields that are copied from Agents 3 and 4, not written by the LLM."""
+    score = agent_4_output.get("overall_score")
+    decision = agent_4_output.get("decision")
+    if score is None or decision not in DECISION_TO_RECOMMENDATION:
+        raise ValueError("Agent 4 output has no overall_score or no valid decision")
+    compliant, non_compliant = _pollutant_lists(agent_4_output)
+    return {
+        "score": round(score),
+        "decision": decision,
+        "recommendation": agent_4_output.get("recommendation")
+        or DECISION_TO_RECOMMENDATION[decision],
+        "compliant_pollutants": compliant,
+        "non_compliant_pollutants": non_compliant,
+        "inconsistencies": _inconsistency_texts(agent_3_output),
+        "permit_status": _permit_status(agent_3_output),
+        "inspection_status": _inspection_status(agent_3_output),
+    }
+
+
+def _text_fields(parsed: dict, agent_1_output: dict, agent_4_output: dict, facts: dict) -> dict:
+    """The text written by the LLM, with a plain fallback when a field is empty."""
+    summary = parsed.get("factory_summary")
+    if not isinstance(summary, str) or not summary.strip():
+        summary = f"Evaluation against the standard {agent_1_output.get('standard_name') or 'applied'}."
+
+    analysis = parsed.get("analysis")
+    if isinstance(analysis, str):
+        analysis = [analysis]
+    analysis = [str(point).strip() for point in analysis or [] if str(point).strip()]
+    if not analysis:
+        analysis = [
+            r.get("justification") for r in agent_4_output.get("criteria_results") or []
+            if r.get("justification")
+        ] or ["No detailed analysis was produced."]
+
+    conclusion = parsed.get("conclusion")
+    if not isinstance(conclusion, str) or not conclusion.strip():
+        conclusion = (
+            f"The overall score is {facts['score']}/100 and the decision is "
+            f"{facts['decision']} (recommendation {facts['recommendation']})."
+        )
+    return {"factory_summary": summary, "analysis": analysis, "conclusion": conclusion}
+
+
 async def run_agent_5(
     agent_1_output: dict,
     agent_2_output: dict,
@@ -83,8 +210,13 @@ async def run_agent_5(
     if empty_inputs:
         raise ValueError(f"Agent outputs cannot be empty: {', '.join(empty_inputs)}")
 
+    # The facts are computed first so the LLM text describes the same values.
+    facts = _facts_from_agents(agent_3_output, agent_4_output)
+
     prompt_template = _load_prompt()
     prompt = prompt_template.replace(
+        "{report_facts}", json.dumps(facts, ensure_ascii=False)
+    ).replace(
         "{agent_1_output}", json.dumps(agent_1_output, ensure_ascii=False)
     ).replace(
         "{agent_2_output}", json.dumps(agent_2_output, ensure_ascii=False)
@@ -122,8 +254,11 @@ async def run_agent_5(
     except ValueError as e:
         logger.warning("Primary Agent 5 JSON response was malformed; requesting repair")
         repair_prompt = (
-            "Repair the text into exactly one valid Agent 5 certification report JSON object. "
-            "Copy the Agent 4 score and decision exactly. Return ONLY JSON.\n"
+            # "Repair the text into exactly one valid Agent 5 certification report JSON object. "
+            # "Copy the Agent 4 score and decision exactly. Return ONLY JSON.\n"
+            "Repair the text into exactly one valid JSON object with the keys "
+            '"factory_summary" (string), "analysis" (list of strings) and "conclusion" (string). '
+            "Return ONLY JSON.\n"
             f"{raw_content}"
         )
         try:
@@ -139,9 +274,16 @@ async def run_agent_5(
         except Exception as repair_error:
             logger.error(f"❌ Invalid JSON from LLM: {e}")
             logger.error(f"Raw content: {raw_content}")
-            raise ValueError(
-                f"LLM returned invalid JSON and repair failed: {repair_error}"
-            ) from e
+            # raise ValueError(
+            #     f"LLM returned invalid JSON and repair failed: {repair_error}"
+            # ) from e
+            # The facts come from Agents 3 and 4, so the report can still be built:
+            # only the text falls back to plain sentences (see _text_fields).
+            logger.warning(f"Agent 5 repair failed ({repair_error}); using the plain text fallback")
+            parsed = {}
+
+    # The facts come from Agents 3 and 4; the LLM only writes the text.
+    parsed = {**_text_fields(parsed, agent_1_output, agent_4_output, facts), **facts}
 
     # Validate with Pydantic
     try:
