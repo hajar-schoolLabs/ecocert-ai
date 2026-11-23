@@ -16,6 +16,9 @@ class Settings(BaseSettings):
 
     # ─── Redis ───
     REDIS_URL: str = "redis://localhost:6379/0"
+    # true: the analysis (Agents 2-5) is queued in Redis and run by the Celery
+    # worker (app/workers). false: it runs inside the HTTP request.
+    USE_WORKER: bool = False
 
     # ─── JWT ───
     JWT_ALGORITHM: str = "HS256"
