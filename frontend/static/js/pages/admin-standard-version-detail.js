@@ -151,10 +151,23 @@ function renderVersion(standard, version) {
   const hasExtraction = rawCriteria && typeof rawCriteria === "object";
   const criteria = Array.isArray(version.criteria) ? version.criteria : [];
 
+  // There was no way to publish from the admin pages (only through the API docs).
+  // A draft can be published once Agent 1 has extracted its criteria (the API checks it too).
+  const publishBlock = isDraft ? `
+      <div class="ms-auto text-end">
+        <button class="btn btn-success" type="button" data-publish-version
+                ${hasExtraction ? "" : "disabled"}>
+          <i class="bi bi-check2-circle" aria-hidden="true"></i> Publish this version
+        </button>
+        ${hasExtraction ? "" : `
+        <p class="small text-secondary mb-0 mt-1">Run the Agent 1 extraction before publishing.</p>`}
+      </div>` : "";
+
   versionDetail.innerHTML = `
     <div class="d-flex flex-wrap align-items-center gap-2 mb-4">
       <h2 class="h4 mb-0">${UI.escape(standard.name)} — Version ${UI.escape(version.version_number)}</h2>
       ${UI.badge(UI.STANDARD_STATUS, version.status)}
+      ${publishBlock}
     </div>
     <div class="row g-4">
       <div class="col-xl-5">
@@ -268,6 +281,25 @@ async function loadVersion() {
 }
 
 versionDetail.addEventListener("click", async (event) => {
+  const publishButton = event.target.closest("[data-publish-version]");
+  if (publishButton) {
+    const confirmed = window.confirm(
+      "Publish this version? Factories will be able to apply to it, " +
+      "and its criteria can no longer be changed.",
+    );
+    if (!confirmed) return;
+    UI.setBusy(publishButton, true);
+    try {
+      await API.publishStandardVersion(window.standardId, window.versionNumber);
+      UI.showAlert("The version is published. Factories can now apply to it.", "success");
+      await loadVersion();
+    } catch (error) {
+      UI.showAlert(error.message);
+      UI.setBusy(publishButton, false);
+    }
+    return;
+  }
+
   const extractButton = event.target.closest("[data-extract-criteria]");
   if (extractButton) {
     UI.setBusy(extractButton, true);
