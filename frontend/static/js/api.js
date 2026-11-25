@@ -179,6 +179,12 @@ const API = {
       `${ENDPOINTS.standards}${encodeURIComponent(standardId)}/versions/${encodeURIComponent(versionNumber)}/criteria`,
       { method: "PUT", json: { criteria } },
     ),
+  /** DRAFT → PUBLISHED. The API refuses it while Agent 1 has not extracted the criteria. */
+  publishStandardVersion: (standardId, versionNumber) =>
+    request(
+      `${ENDPOINTS.standards}${encodeURIComponent(standardId)}/versions/${encodeURIComponent(versionNumber)}/publish`,
+      { method: "POST" },
+    ),
 
   getApplications(status = "") {
     const query = status ? `?status=${encodeURIComponent(status)}` : "";
