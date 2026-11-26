@@ -36,9 +36,16 @@ function getAdminApplications(status, search) {
 }
 const getAdminApplication = (id) => request(`/api/admin/applications/${encodeURIComponent(id)}`);
 
+// function statusLabel(status) {
+//   const label = REQUEST_STATUS_LABELS[status] ?? status;
+//   return `<span class="badge text-bg-secondary">${UI.escape(label)}</span>`;
+// }
+// Every status was the same gray badge: the colors of ui.js (green, orange, red...) are reused,
+// with the admin wording kept.
 function statusLabel(status) {
   const label = REQUEST_STATUS_LABELS[status] ?? status;
-  return `<span class="badge text-bg-secondary">${UI.escape(label)}</span>`;
+  const tone = UI.APPLICATION_STATUS[status]?.tone ?? "neutral";
+  return `<span class="status-badge status-${tone}">${UI.escape(label)}</span>`;
 }
 
 function formatSize(bytes) {
@@ -53,27 +60,40 @@ function renderRequests(applications) {
     return;
   }
   const rows = applications.map((a) => `
-    <tr>
+    <tr data-request-row="${UI.escape(a.id)}">
+      <td class="batch-cell">${CAN_LAUNCH.includes(a.status) ? `
+        <input class="form-check-input" type="checkbox" data-batch-select="${UI.escape(a.id)}"
+               aria-label="Select request ${UI.escape(a.id)} (${UI.escape(a.factory.name)})"
+               ${selectedIds.has(String(a.id)) ? "checked" : ""}>` : ""}</td>
       <!-- <td>#${UI.escape(a.id)}</td> -->
       <td>${UI.escape(a.id)}</td>
       <td class="fw-semibold">${UI.escape(a.factory.name)}
         <div class="text-secondary small fw-normal">${UI.escape(a.factory.sector)} · ${UI.escape(a.factory.country)}</div>
       </td>
       <td>${UI.escape(a.standard_name)} <span class="text-secondary">v${UI.escape(a.version_number)}</span></td>
-      <td>${statusLabel(a.status)}</td>
+      <td data-status-cell>${statusLabel(a.status)}</td>
       <td>${UI.formatDate(a.submitted_at)}</td>
       <td>${UI.escape(a.documents_count)}</td>
       <td class="text-end">
         <button class="btn btn-outline-secondary btn-sm" type="button" data-toggle-request="${UI.escape(a.id)}">Details</button>
       </td>
     </tr>
-    <tr hidden data-detail-row="${UI.escape(a.id)}"><td colspan="7" class="bg-light"></td></tr>`).join("");
+    <tr hidden data-detail-row="${UI.escape(a.id)}"><td colspan="8" class="bg-light"></td></tr>`).join("");
+
+  const launchable = applications.filter((a) => CAN_LAUNCH.includes(a.status));
+  // Selected rows that are no longer launchable (or filtered out) are dropped
+  const visible = new Set(launchable.map((a) => String(a.id)));
+  [...selectedIds].forEach((id) => { if (!visible.has(id)) selectedIds.delete(id); });
 
   requestsList.innerHTML = `
+    ${batchBar(launchable.length)}
     <div class="table-responsive">
       <table class="table align-middle">
         <thead>
           <tr>
+            <th class="batch-cell">${launchable.length ? `
+              <input class="form-check-input" type="checkbox" data-batch-all
+                     aria-label="Select all the requests that can be analysed">` : ""}</th>
             <th>No.</th><th>Factory</th><th>Standard</th><th>Status</th><th>Submitted on</th><th>Documents</th>
             <th><span class="visually-hidden">Details</span></th>
           </tr>
@@ -81,6 +101,7 @@ function renderRequests(applications) {
         <tbody>${rows}</tbody>
       </table>
     </div>`;
+  updateBatchBar();
 }
 
 function renderDetail(detail) {
@@ -336,10 +357,143 @@ async function refreshStatus(id) {
     const applications = await getAdminApplications(statusSelect.value, searchInput.value.trim());
     const current = applications.find((a) => String(a.id) === String(id));
     const button = requestsList.querySelector(`[data-toggle-request="${CSS.escape(id)}"]`);
-    if (current && button) button.closest("tr").children[3].innerHTML = statusLabel(current.status);
+    // if (current && button) button.closest("tr").children[3].innerHTML = statusLabel(current.status);
+    // The checkbox column moved the status cell: it is found by its data attribute.
+    if (current && button) setRowStatus(id, current.status);
   } catch {
     // The list keeps the old badge; the details already show the new status.
   }
+}
+
+/* ── Launch several requests at once (spec §3.2: "one or several") ─────── */
+
+const selectedIds = new Set();
+let batchWatch = null;
+
+const runBatch = (ids) =>
+  request("/api/agents/pipelines/applications/run-batch", {
+    method: "POST",
+    json: { application_ids: ids.map(Number) },
+  });
+
+function batchBar(launchableCount) {
+  if (!launchableCount && !batchWatch) return '<div id="batch-bar" hidden></div>';
+  return `
+    <div class="batch-bar" id="batch-bar" aria-live="polite">
+      <div class="batch-bar-text">
+        <span class="batch-bar-icon"><i class="bi bi-collection-play" aria-hidden="true"></i></span>
+        <span data-batch-count>Select requests to analyse them together.</span>
+      </div>
+      <div class="batch-progress" data-batch-progress hidden></div>
+      <button class="btn btn-success btn-sm ms-auto" type="button" data-batch-launch disabled>
+        <i class="bi bi-play-fill" aria-hidden="true"></i> Launch selected
+      </button>
+    </div>`;
+}
+
+function updateBatchBar() {
+  const count = selectedIds.size;
+  const label = requestsList.querySelector("[data-batch-count]");
+  const button = requestsList.querySelector("[data-batch-launch]");
+  if (!label || !button) return;
+  label.textContent = count
+    ? `${count} request${count > 1 ? "s" : ""} selected. They run one after another.`
+    : "Select requests to analyse them together.";
+  button.disabled = count === 0 || Boolean(batchWatch);
+  const all = requestsList.querySelector("[data-batch-all]");
+  if (all) {
+    const boxes = requestsList.querySelectorAll("[data-batch-select]");
+    all.checked = boxes.length > 0 && [...boxes].every((box) => box.checked);
+    all.indeterminate = count > 0 && !all.checked;
+  }
+}
+
+function setRowStatus(id, status) {
+  const row = requestsList.querySelector(`[data-request-row="${CSS.escape(String(id))}"]`);
+  if (!row) return;
+  row.querySelector("[data-status-cell]").innerHTML = statusLabel(status);
+  const cell = row.querySelector(".batch-cell");
+  if (!CAN_LAUNCH.includes(status) && cell) cell.innerHTML = "";
+}
+
+function renderBatchProgress(states) {
+  const box = requestsList.querySelector("[data-batch-progress]");
+  if (!box) return;
+  const total = states.length;
+  const done = states.filter((s) => s !== "PROCESSING").length;
+  const failed = states.filter((s) => s === "ERROR").length;
+  const percent = total ? Math.round((done / total) * 100) : 0;
+  box.hidden = false;
+  box.innerHTML = `
+    <div class="d-flex justify-content-between small mb-1">
+      <span>${done} of ${total} analysed${failed ? ` · <span class="text-danger">${failed} failed</span>` : ""}</span>
+      <span>${percent}%</span>
+    </div>
+    <div class="progress" role="progressbar" aria-label="Batch progress"
+         aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100">
+      <div class="progress-bar ${done < total ? "progress-bar-striped progress-bar-animated" : ""}"
+           style="width: ${percent}%"></div>
+    </div>`;
+}
+
+async function launchSelected(button) {
+  const ids = [...selectedIds];
+  if (!ids.length) return;
+  const confirmed = window.confirm(
+    `Launch the analysis of ${ids.length} request${ids.length > 1 ? "s" : ""}? ` +
+    "The worker runs them one after another (several minutes each with the local model).",
+  );
+  if (!confirmed) return;
+  UI.setBusy(button, true);
+  let answer;
+  try {
+    answer = await runBatch(ids);
+  } catch (error) {
+    UI.setBusy(button, false);
+    UI.showAlert(error.message);
+    return;
+  }
+  selectedIds.clear();
+  const queued = answer.results.filter((r) => r.status === "queued").map((r) => String(r.application_id));
+  const refused = answer.results.filter((r) => r.status === "refused");
+  queued.forEach((id) => setRowStatus(id, "PROCESSING"));
+  requestsList.querySelectorAll("[data-batch-select]").forEach((box) => { box.checked = false; });
+  const refusedText = refused.length
+    ? ` Not started: ${refused.map((r) => `#${r.application_id} (${r.detail})`).join("; ")}.` : "";
+  UI.showAlert(`${answer.queued} analysis queued.${refusedText}`, refused.length ? "warning" : "success");
+  UI.setBusy(button, false);
+  if (queued.length) watchBatch(queued);
+  updateBatchBar();
+}
+
+/** Reads the list every 5 s and updates the badges until every queued request is done. */
+function watchBatch(ids) {
+  if (batchWatch) clearInterval(batchWatch);
+  renderBatchProgress(ids.map(() => "PROCESSING"));
+  const tick = async () => {
+    let applications;
+    try {
+      applications = await getAdminApplications("", "");
+    } catch {
+      return; // tried again at the next tick
+    }
+    const states = ids.map((id) => applications.find((a) => String(a.id) === id)?.status ?? "PROCESSING");
+    ids.forEach((id, index) => setRowStatus(id, states[index]));
+    renderBatchProgress(states);
+    if (states.every((s) => s !== "PROCESSING")) {
+      clearInterval(batchWatch);
+      batchWatch = null;
+      updateBatchBar();
+      const failed = states.filter((s) => s === "ERROR").length;
+      UI.showAlert(
+        failed ? `The batch is finished: ${failed} analysis failed. Open its details to run it again.`
+          : "The batch is finished. Open each request to read its report and decide.",
+        failed ? "warning" : "success",
+      );
+    }
+  };
+  batchWatch = setInterval(tick, POLL_DELAY_MS);
+  updateBatchBar();
 }
 
 async function loadRequests() {
@@ -357,6 +511,11 @@ async function loadRequests() {
 }
 
 requestsList.addEventListener("click", async (event) => {
+  const batchLaunch = event.target.closest("[data-batch-launch]");
+  if (batchLaunch) {
+    launchSelected(batchLaunch);
+    return;
+  }
   const launch = event.target.closest("[data-run-analysis]");
   if (launch) {
     launchAnalysis(launch);
@@ -394,6 +553,22 @@ requestsList.addEventListener("submit", (event) => {
 
 // The validity date only applies to a certification
 requestsList.addEventListener("change", (event) => {
+  const box = event.target.closest("[data-batch-select]");
+  if (box) {
+    if (box.checked) selectedIds.add(box.dataset.batchSelect);
+    else selectedIds.delete(box.dataset.batchSelect);
+    updateBatchBar();
+    return;
+  }
+  if (event.target.closest("[data-batch-all]")) {
+    requestsList.querySelectorAll("[data-batch-select]").forEach((item) => {
+      item.checked = event.target.checked;
+      if (item.checked) selectedIds.add(item.dataset.batchSelect);
+      else selectedIds.delete(item.dataset.batchSelect);
+    });
+    updateBatchBar();
+    return;
+  }
   const select = event.target.closest('[data-decision-form] select[name="decision"]');
   if (!select) return;
   const certifying = select.value === "GRANTED" || select.value === "CONDITIONAL";
