@@ -181,3 +181,46 @@ def test_a_refused_decision_sends_nothing(client, login, admin, analysed, sent):
     sent.clear()
     assert decide(client, login, admin, analysed, "REJECTED").status_code == 409
     assert sent == []
+
+
+def latest_analysis(db, application):
+    db.expire_all()
+    return db.query(Analysis).filter_by(application_id=application.id).one()
+
+
+def test_a_completed_analysis_emails_every_admin(db_session, admin, analysed, sent):
+    notification_service.notify_analysis_finished(db_session, latest_analysis(db_session, analysed).id)
+
+    assert [to for to, _, _ in sent] == [admin.email]
+    _, subject, body = sent[0]
+    assert f"request #{analysed.id} completed (82.50/100)" in subject
+    assert "AI recommendation: FAVORABLE" in body
+    assert "/admin/requests" in body
+
+
+def test_a_failed_analysis_emails_the_error(db_session, admin, analysed, sent):
+    analysis = latest_analysis(db_session, analysed)
+    analysis.status = AnalysisStatus.ERROR
+    analysis.error_message = "Ollama unreachable"
+    db_session.commit()
+
+    notification_service.notify_analysis_finished(db_session, analysis.id)
+
+    _, subject, body = sent[0]
+    assert subject.endswith(f"request #{analysed.id} failed")
+    assert "Error: Ollama unreachable" in body
+
+
+def test_a_running_analysis_sends_nothing(db_session, analysed, sent):
+    analysis = latest_analysis(db_session, analysed)
+    analysis.status = AnalysisStatus.PROCESSING
+    db_session.commit()
+    notification_service.notify_analysis_finished(db_session, analysis.id)
+    assert sent == []
+
+
+def test_an_email_error_never_reaches_the_orchestrator(db_session, analysed, monkeypatch):
+    def broken(*args):
+        raise RuntimeError("template bug")
+    monkeypatch.setattr(notification_service, "analysis_emails", broken)
+    notification_service.notify_analysis_finished(db_session, latest_analysis(db_session, analysed).id)

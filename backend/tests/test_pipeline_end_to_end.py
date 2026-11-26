@@ -182,6 +182,32 @@ def test_pipeline_runs_agents_2_to_5_and_completes_the_request(
     assert all(row.status == AgentStatus.COMPLETED for row in rows.values())
 
 
+@pytest.fixture
+def notified(monkeypatch):
+    calls = []
+    monkeypatch.setattr(agent_orchestrator.notification_service, "notify_analysis_finished",
+                        lambda db, analysis_id: calls.append(db.get(Analysis, analysis_id).status))
+    return calls
+
+
+def test_the_admins_are_emailed_when_the_analysis_completes(
+    db_session, admin, application, fake_ollama, notified,
+):
+    run(db_session, application, admin)
+    assert notified == [AnalysisStatus.COMPLETED]
+
+
+def test_the_admins_are_emailed_when_the_analysis_fails(
+    db_session, admin, application, fake_ollama, notified, monkeypatch,
+):
+    def scoring_fails(db, analysis_id):
+        raise ValueError("Agent 4 failed")
+    monkeypatch.setattr(agent_orchestrator, "execute_agent_4", scoring_fails)
+    with pytest.raises(ValueError):
+        run(db_session, application, admin)
+    assert notified == [AnalysisStatus.ERROR]
+
+
 def test_pipeline_compares_the_sensor_logs(db_session, admin, application, fake_ollama):
     """The orchestrator must tell Agent 3 which CSV columns hold the date and the pollutants."""
     result = run(db_session, application, admin)
