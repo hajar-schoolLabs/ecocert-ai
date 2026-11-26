@@ -6,7 +6,7 @@ sensor_value, retained_value, evidence, justification of criterion results,
 agent output_json, storage_key and extracted_criteria.
 """
 from datetime import date, datetime
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -173,6 +173,8 @@ class ResultRead(BaseModel):
     non_compliant_count: int
     criteria: List[CriterionResultRead]
     decision: Optional[DecisionRead] = None
+    # Points of each part of the score (Agent 4): pollutants, coherence, permit...
+    score_breakdown: Dict[str, float] = {}
 
 
 # ─── History ───
