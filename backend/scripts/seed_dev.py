@@ -1,7 +1,7 @@
 """Test data for the factory frontend.
 
 Creates one admin, one factory user with its factory, and one published standard
-with criteria and required documents. All data is fictional. Safe to run twice.
+with criteria, Agent 1 extracted criteria and required documents. All data is fictional. Safe to run twice.
 
 Run:  docker compose exec backend python -m scripts.seed_dev
 """
@@ -44,6 +44,19 @@ STANDARD = {
     ],
 }
 
+# The version was published without extracted_criteria, so every analysis on it
+# failed ("Standard version has no extracted criteria"). Agents 4 and 5 read this
+# object (the same shape Agent 1 writes); the limits match the criteria above.
+EXTRACTED_CRITERIA = {
+    "standard_name": STANDARD["name"],
+    "sector": STANDARD["sector"],
+    "pollutants": {"NOx": 500.0, "SO2": 250.0, "PM": 30.0},
+    "additional_pollutants": {"HCl": None, "HF": None, "TOC": None},
+    "permit_required": True,
+    "inspection_required": False,
+    "additional_requirements": [],
+}
+
 
 def get_or_create_user(db, data: dict, role: UserRole) -> User:
     user = db.query(User).filter(User.email == data["email"]).first()
@@ -66,8 +79,14 @@ def get_or_create_factory(db, user: User) -> None:
 
 
 def get_or_create_standard(db, admin: User) -> None:
-    if db.query(Standard).filter(Standard.name == STANDARD["name"]).first():
+    existing = db.query(Standard).filter(Standard.name == STANDARD["name"]).first()
+    if existing:
         print(f"Kept existing standard {STANDARD['name']}")
+        # Databases seeded before the fix: give the version its criteria
+        for version in existing.versions:
+            if not version.extracted_criteria:
+                version.extracted_criteria = EXTRACTED_CRITERIA
+                print(f"Added the missing extracted criteria to version {version.version_number}")
         return
     standard = Standard(name=STANDARD["name"], description=STANDARD["description"],
                         sector=STANDARD["sector"], created_by=admin.id)
@@ -75,6 +94,7 @@ def get_or_create_standard(db, admin: User) -> None:
     db.flush()
     version = StandardVersion(standard_id=standard.id, version_number=1,
                               status=StandardStatus.PUBLISHED, validated_by=admin.id,
+                              extracted_criteria=EXTRACTED_CRITERIA,
                               published_at=datetime.now(timezone.utc))
     db.add(version)
     db.flush()
