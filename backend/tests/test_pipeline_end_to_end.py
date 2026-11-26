@@ -354,3 +354,15 @@ def test_the_admin_downloads_the_report_as_pdf(
     assert response.headers["content-type"] == "application/pdf"
     assert response.content.startswith(b"%PDF")
     assert client.get(url, headers=register_and_login("other@example.com")).status_code == 403
+
+
+def test_the_factory_result_has_the_score_breakdown(
+    client, admin, login, db_session, application, fake_ollama,
+):
+    run(db_session, application, admin)
+    result = client.get(f"/api/applications/{application.id}/result",
+                        headers=login("atlas@example.com", "Password123!")).json()
+
+    assert set(result["score_breakdown"]) == {"pollutants", "coherence", "permit",
+                                              "additional", "inspection", "history"}
+    assert round(sum(result["score_breakdown"].values()), 2) == float(result["global_score"])
