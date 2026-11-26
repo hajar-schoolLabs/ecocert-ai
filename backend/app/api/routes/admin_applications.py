@@ -14,7 +14,7 @@ import json
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, joinedload, selectinload
 
@@ -26,6 +26,7 @@ from app.models.enums import AgentCode, DecisionStatus
 from app.models.user import User
 from app.agents.agent_5_report import _pollutant_details
 from app.services import decision_service, notification_service
+from app.services.report_pdf import build_report_pdf
 from app.models.enums import ApplicationStatus as AS
 from app.models.standard_version import StandardVersion
 
@@ -102,6 +103,30 @@ def get_application(application_id: int, db: Session = Depends(get_db)):
         # The last analysis (pipeline of Agents 2 to 5), shown under "Analysis" in the admin page
         "latest_analysis": _latest_analysis(a),
     }
+
+
+@router.get("/{application_id}/report.pdf", response_class=Response)
+def download_report_pdf(application_id: int, db: Session = Depends(get_db)):
+    """The AI report of the latest analysis as a PDF (admin page "Download PDF")."""
+    detail = get_application(application_id, db)
+    latest = detail["latest_analysis"]
+    if latest is None or not latest.get("report"):
+        raise HTTPException(404, "This request has no AI report yet")
+    pdf = build_report_pdf({
+        "application_id": detail["id"],
+        "factory": detail["factory"],
+        "standard": detail["standard_name"],
+        "version_number": detail["version_number"],
+        "analysis": latest,
+        "report": latest["report"],
+        "scoring": latest.get("scoring"),
+        "decision": latest.get("decision"),
+    })
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="ecocert-report-request-{application_id}.pdf"'},
+    )
 
 
 AGENT_ORDER = [AgentCode.EMISSION, AgentCode.VERIFICATION, AgentCode.SCORING, AgentCode.REPORT]
