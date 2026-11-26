@@ -33,6 +33,7 @@ from app.models.factory import Factory
 from app.models.standard import Standard
 from app.models.standard_version import StandardVersion
 from app.models.user import User
+from app.services import agent_orchestrator
 from app.services.agent_orchestrator import run_application_pipeline
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -221,8 +222,13 @@ def test_a_failing_agent_sets_the_request_to_error(db_session, admin, applicatio
     monkeypatch.setattr(agent_5_report, "_get_ollama_client", lambda: FakeAgent5Client())
     # Agent 3 keeps going when the model fails (the documents need review);
     # make Agent 4 fail instead, to check the error path of the orchestrator.
-    application.standard_version.extracted_criteria = None
-    db_session.commit()
+    # application.standard_version.extracted_criteria = None
+    # db_session.commit()
+    # Missing criteria are now refused before the analysis starts (see the test below),
+    # so Agent 4 is made to fail directly.
+    def scoring_fails(db, analysis_id):
+        raise ValueError("Agent 4 failed")
+    monkeypatch.setattr(agent_orchestrator, "execute_agent_4", scoring_fails)
 
     with pytest.raises(Exception):
         run(db_session, application, admin)
@@ -235,6 +241,24 @@ def test_a_failing_agent_sets_the_request_to_error(db_session, admin, applicatio
     changes = [h.to_status for h in db_session.query(ApplicationStatusHistory)
                .filter_by(application_id=application.id).order_by(ApplicationStatusHistory.id)]
     assert changes == [ApplicationStatus.PROCESSING, ApplicationStatus.ERROR]
+
+
+def test_a_standard_without_criteria_is_refused_before_any_agent_runs(
+    client, db_session, admin, login, application, monkeypatch,
+):
+    monkeypatch.setattr(settings, "AI_ENABLED", True)
+    monkeypatch.setattr(settings, "USE_WORKER", False)
+    application.standard_version.extracted_criteria = None
+    db_session.commit()
+
+    response = client.post(f"/api/agents/pipelines/applications/{application.id}/run",
+                           headers=login(admin.email))
+
+    assert response.status_code == 400
+    assert "no criteria extracted by Agent 1" in response.json()["detail"]
+    db_session.expire_all()
+    assert db_session.query(Analysis).filter_by(application_id=application.id).count() == 0
+    assert db_session.get(type(application), application.id).status == ApplicationStatus.PENDING
 
 
 def test_only_an_admin_can_start_the_pipeline(client, register_and_login, application):
