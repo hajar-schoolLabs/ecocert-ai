@@ -320,6 +320,11 @@ def test_the_admin_detail_shows_the_latest_analysis(
     # Agent 5 now copies the recommendation of Agent 4 (not the fake LLM answer)
     assert latest["report"]["recommendation"] == latest["recommendation"]
     assert latest["report"]["score"] == round(latest["global_score"])
+    # Explainability: the same pollutants in the report and in the Agent 4 view
+    codes = [row["code"] for row in latest["scoring"]["pollutant_details"]]
+    assert {"NOx", "SO2", "PM"} <= set(codes)
+    assert [row["code"] for row in latest["report"]["pollutant_details"]] == codes
+    assert round(sum(latest["scoring"]["score_breakdown"].values()), 2) == latest["global_score"]
 
 
 def test_a_pdf_as_sensor_logs_gives_a_clear_error(db_session, admin, application, storage, fake_ollama):
