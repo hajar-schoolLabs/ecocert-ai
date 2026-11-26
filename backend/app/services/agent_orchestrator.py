@@ -87,6 +87,17 @@ def start_application_analysis(
             f"Application {application_id} cannot be analyzed from status {application.status.value}"
         )
 
+    # Checked before anything runs: without Agent 1 criteria, Agent 4 failed only
+    # after Agents 2 and 3 had run (about 5 minutes with mistral on CPU).
+    version = application.standard_version
+    if version is None or not version.extracted_criteria:
+        standard = version.standard.name if version is not None and version.standard else "the standard"
+        raise ValueError(
+            f"{standard} (version {version.version_number if version else '?'}) has no criteria "
+            "extracted by Agent 1. Open the standard version, run the extraction, then launch "
+            "the analysis again."
+        )
+
     latest_attempt = (
         db.query(Analysis.attempt_number)
         .filter(Analysis.application_id == application_id)
