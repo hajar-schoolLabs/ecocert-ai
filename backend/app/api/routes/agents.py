@@ -1,5 +1,6 @@
 """HTTP routes to trigger AI agents."""
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -50,6 +51,46 @@ async def run_application_agent_pipeline(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+class BatchRunRequest(BaseModel):
+    application_ids: list[int] = Field(min_length=1, max_length=50)
+
+
+@router.post("/pipelines/applications/run-batch")
+def run_application_pipelines(
+    body: BatchRunRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_admin),
+):
+    """Queue the analysis of several requests at once (spec §3.2: "one or several").
+
+    Each request is checked on its own: a refused one (wrong status, no criteria)
+    does not stop the others. The worker runs them one after another.
+    """
+    if not settings.AI_ENABLED:
+        raise HTTPException(
+            status_code=503,
+            detail="AI features are disabled. Set AI_ENABLED=true and use the AI image.",
+        )
+    if not settings.USE_WORKER:
+        raise HTTPException(
+            status_code=409,
+            detail="Launching several requests needs the Celery worker (docker-compose.ai.yml).",
+        )
+    results = []
+    for application_id in dict.fromkeys(body.application_ids):  # same order, no duplicates
+        try:
+            results.append(_queue_application_pipeline(db, application_id, user.id))
+        except HTTPException as exc:
+            db.rollback()
+            results.append({"status": "refused", "application_id": application_id,
+                            "detail": exc.detail})
+    return {
+        "queued": sum(r["status"] == "queued" for r in results),
+        "refused": sum(r["status"] == "refused" for r in results),
+        "results": results,
+    }
 
 
 def _queue_application_pipeline(db: Session, application_id: int, user_id: int) -> dict:
