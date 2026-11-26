@@ -162,12 +162,21 @@ function renderVersion(standard, version) {
         ${hasExtraction ? "" : `
         <p class="small text-secondary mb-0 mt-1">Run the Agent 1 extraction before publishing.</p>`}
       </div>` : "";
+  // A published version could not be closed from the admin pages either.
+  const closeBlock = version.status === "PUBLISHED" ? `
+      <div class="ms-auto text-end">
+        <button class="btn btn-outline-danger" type="button" data-close-version>
+          <i class="bi bi-lock" aria-hidden="true"></i> Close this version
+        </button>
+        <p class="small text-secondary mb-0 mt-1">New requests stop; current requests keep it.</p>
+      </div>` : "";
 
   versionDetail.innerHTML = `
     <div class="d-flex flex-wrap align-items-center gap-2 mb-4">
       <h2 class="h4 mb-0">${UI.escape(standard.name)} — Version ${UI.escape(version.version_number)}</h2>
       ${UI.badge(UI.STANDARD_STATUS, version.status)}
       ${publishBlock}
+      ${closeBlock}
     </div>
     <div class="row g-4">
       <div class="col-xl-5">
@@ -296,6 +305,25 @@ versionDetail.addEventListener("click", async (event) => {
     } catch (error) {
       UI.showAlert(error.message);
       UI.setBusy(publishButton, false);
+    }
+    return;
+  }
+
+  const closeButton = event.target.closest("[data-close-version]");
+  if (closeButton) {
+    const confirmed = window.confirm(
+      "Close this version? Factories will no longer be able to apply to it. " +
+      "Requests already sent keep this version. This cannot be undone.",
+    );
+    if (!confirmed) return;
+    UI.setBusy(closeButton, true);
+    try {
+      await API.closeStandardVersion(window.standardId, window.versionNumber);
+      UI.showAlert("The version is closed. Factories can no longer apply to it.", "success");
+      await loadVersion();
+    } catch (error) {
+      UI.showAlert(error.message);
+      UI.setBusy(closeButton, false);
     }
     return;
   }

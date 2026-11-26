@@ -186,6 +186,13 @@ const API = {
       { method: "POST" },
     ),
 
+  /** PUBLISHED → CLOSED: factories can no longer apply to it. Existing requests keep it. */
+  closeStandardVersion: (standardId, versionNumber) =>
+    request(
+      `${ENDPOINTS.standards}${encodeURIComponent(standardId)}/versions/${encodeURIComponent(versionNumber)}/close`,
+      { method: "POST" },
+    ),
+
   getApplications(status = "") {
     const query = status ? `?status=${encodeURIComponent(status)}` : "";
     return request(`${ENDPOINTS.applications}${query}`);
