@@ -181,6 +181,7 @@ With AI, the `worker` and `ollama` services exist only in `docker-compose.ai.yml
 $env:COMPOSE_FILE = "docker-compose.yml;docker-compose.ai.yml"   # once per PowerShell window
 
 docker compose logs -f backend        # API errors
+docker compose logs backend | Select-String "email not sent" -Context 0,8   # notification emails (without SMTP)
 docker compose logs -f worker         # analysis progress
 docker compose restart backend worker # after a code change in the backend or the agents
 docker compose down                   # stop (your data is kept)
@@ -208,4 +209,5 @@ docker compose exec ollama ollama pull mistral:7b
 | `port is already allocated` (5432, 8000, 8080) | Another program or an old container uses the port | Stop it, or `docker compose down` in the other project |
 | Analysis stays "in progress" | The worker is not running | With `$env:COMPOSE_FILE` set: `docker compose logs worker`, then `docker compose restart worker` |
 | `no such service: worker` | Command run with `docker-compose.yml` only | Set `$env:COMPOSE_FILE` (step 4 tip) or name both files |
+| No email received | No SMTP settings in `.env`: emails are only written to the backend logs | Read them with the `Select-String` line of step 8, or fill `SMTP_*` and `FROM_EMAIL` (Mailtrap, see README 10) |
 | Sign-in refused | Wrong password, or account created in another database | Step 5.3 to see your users |
