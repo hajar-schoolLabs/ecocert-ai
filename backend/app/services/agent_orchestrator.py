@@ -21,6 +21,7 @@ from app.models.enums import (
     ApplicationStatus,
     DocumentType,
 )
+from app.services import notification_service
 from app.services.sensor_columns import detect_sensor_columns, read_csv_headers
 # from app.services.agent_2_service import execute_agent_2
 # execute_agent_2 does not exist (ImportError: the backend could not start).
@@ -224,6 +225,7 @@ async def run_analysis_agents(
         _change_status(db, application, ApplicationStatus.ANALYSIS_COMPLETED, triggered_by,
                        f"Analysis {attempt_number} completed")
         db.commit()
+        notification_service.notify_analysis_finished(db, analysis.id)
 
         return {
             "status": "success",
@@ -251,6 +253,8 @@ async def run_analysis_agents(
             _change_status(db, application, ApplicationStatus.ERROR, triggered_by,
                            f"Analysis {attempt_number} failed: {exc}"[:1000])
         db.commit()
+        if analysis is not None:
+            notification_service.notify_analysis_finished(db, analysis.id)
         # logger.exception("Pipeline failed for application %s", application_id)
         logger.exception("Pipeline failed for application {}", application_id)
         raise
