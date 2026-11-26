@@ -163,23 +163,156 @@ function renderAgents(agents) {
   return `<ul class="list-unstyled d-grid gap-1 mb-3">${items}</ul>`;
 }
 
-function renderReport(report) {
-  if (!report) return "";
-  const points = (report.analysis ?? []).map((p) => `<li>${UI.escape(p)}</li>`).join("");
-  const list = (title, values) => values?.length
-    ? `<p class="mb-1"><strong>${title}:</strong> ${values.map(UI.escape).join(", ")}</p>` : "";
+// function renderReport(report) {
+//   if (!report) return "";
+//   const points = (report.analysis ?? []).map((p) => `<li>${UI.escape(p)}</li>`).join("");
+//   const list = (title, values) => values?.length
+//     ? `<p class="mb-1"><strong>${title}:</strong> ${values.map(UI.escape).join(", ")}</p>` : "";
+//   return `
+//     <div class="border rounded p-3 bg-white">
+//       <h4 class="h6">Report (Agent 5)</h4>
+//       <p>${UI.escape(report.factory_summary ?? "")}</p>
+//       ${points ? `<ul>${points}</ul>` : ""}
+//       ${list("Compliant pollutants", report.compliant_pollutants)}
+//       ${list("Non-compliant pollutants", report.non_compliant_pollutants)}
+//       ${list("Inconsistencies", report.inconsistencies)}
+//       <p class="mb-1"><strong>Permit:</strong> ${UI.escape(report.permit_status ?? "-")}
+//         · <strong>Inspection:</strong> ${UI.escape(report.inspection_status ?? "-")}</p>
+//       <p class="mb-0"><strong>Conclusion:</strong> ${UI.escape(report.conclusion ?? "")}</p>
+//     </div>`;
+// }
+
+// The report was plain text lines. It is now a visual report: score ring, score
+// breakdown, one explained row per pollutant (spec §9), and a PDF export.
+const PERMIT_TONES = {
+  valid: ["success", "Valid"], expired: ["danger", "Expired"],
+  missing: ["danger", "Missing"], needs_review: ["warning", "To review"],
+};
+const INSPECTION_TONES = {
+  compliant: ["success", "Compliant"], non_compliant: ["danger", "Non-compliant"],
+  needs_review: ["warning", "To review"],
+};
+const COMPLIANCE_TONES = { COMPLIANT: "success", NON_COMPLIANT: "danger", UNDETERMINED: "warning" };
+
+function fact(label, [tone, value]) {
+  return `<div class="report-fact tone-${tone}"><span>${UI.escape(label)}</span><strong>${UI.escape(value)}</strong></div>`;
+}
+
+function explanationTable(details) {
+  if (!details?.length) return "";
+  const rows = details.map((row) => {
+    const value = row.value === null || row.value === undefined ? "-" : `${row.value} ${row.unit ?? ""}`;
+    const limit = row.limit === null || row.limit === undefined ? "-" : `${row.limit} ${row.unit ?? ""}`;
+    return `
+      <tr class="result-row tone-${COMPLIANCE_TONES[row.compliance_status] ?? "warning"}">
+        <td class="fw-semibold">${UI.escape(row.code)}
+          ${row.is_blocking ? '<div class="blocking-tag">Blocking</div>' : ""}</td>
+        <td>${UI.escape(value)}</td>
+        <td>${UI.escape(limit)}</td>
+        <td>${UI.gapChip(row.gap_percent)}</td>
+        <td>${UI.pointsBar(row.points, row.max_points)}</td>
+        <td class="explain-text">${UI.escape(row.explanation)}</td>
+      </tr>`;
+  }).join("");
   return `
-    <div class="border rounded p-3 bg-white">
-      <h4 class="h6">Report (Agent 5)</h4>
-      <p>${UI.escape(report.factory_summary ?? "")}</p>
-      ${points ? `<ul>${points}</ul>` : ""}
-      ${list("Compliant pollutants", report.compliant_pollutants)}
-      ${list("Non-compliant pollutants", report.non_compliant_pollutants)}
-      ${list("Inconsistencies", report.inconsistencies)}
-      <p class="mb-1"><strong>Permit:</strong> ${UI.escape(report.permit_status ?? "-")}
-        · <strong>Inspection:</strong> ${UI.escape(report.inspection_status ?? "-")}</p>
-      <p class="mb-0"><strong>Conclusion:</strong> ${UI.escape(report.conclusion ?? "")}</p>
-    </div>`;
+    <section>
+      <h5 class="report-section-title"><i class="bi bi-bar-chart-steps" aria-hidden="true"></i>
+        Why this score: pollutant by pollutant</h5>
+      <div class="table-responsive">
+        <table class="table explain-table align-middle">
+          <thead><tr><th>Pollutant</th><th>Value</th><th>Limit</th><th>Gap</th>
+            <th>Points</th><th>Explanation</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    </section>`;
+}
+
+function renderReport(report, analysis = {}, detail = {}) {
+  if (!report) return "";
+  const scoring = analysis.scoring ?? {};
+  const details = report.pollutant_details?.length ? report.pollutant_details : scoring.pollutant_details;
+  const breakdown = Object.keys(report.score_breakdown ?? {}).length
+    ? report.score_breakdown : scoring.score_breakdown;
+  const score = analysis.global_score ?? report.score;
+  const points = (report.analysis ?? []).map((p) => `<li>${UI.escape(p)}</li>`).join("");
+  const inconsistencies = (report.inconsistencies ?? []).map((p) => `<li>${UI.escape(p)}</li>`).join("");
+  const pollutantFact = (label, values, tone) =>
+    fact(label, [values?.length ? tone : "neutral", values?.length ? values.join(", ") : "None"]);
+
+  return `
+    <article class="report-card mt-2">
+      <header class="report-hero">
+        ${UI.scoreRing(score)}
+        <div>
+          <div class="report-eyebrow">AI report · Agent 5</div>
+          <h4>${UI.escape(detail.factory?.name ?? "Factory")}</h4>
+          <p class="text-secondary mb-2">${UI.escape(detail.standard_name ?? "")}
+            ${detail.version_number ? `v${UI.escape(detail.version_number)}` : ""}</p>
+          <div class="d-flex flex-wrap gap-2">
+            ${analysis.recommendation ? UI.badge(UI.RECOMMENDATION, analysis.recommendation) : ""}
+            ${report.decision ? `<span class="status-badge status-${UI.scoreTone(score)}">Proposed: ${UI.escape(report.decision)}</span>` : ""}
+          </div>
+        </div>
+        <div class="report-hero-actions">
+          <button class="btn btn-outline-primary btn-sm" type="button"
+                  data-download-report="${UI.escape(detail.id ?? "")}">
+            <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Download PDF
+          </button>
+        </div>
+      </header>
+      <div class="report-body">
+        <p class="mb-0">${UI.escape(report.factory_summary ?? "")}</p>
+        <div class="report-facts">
+          ${pollutantFact("Compliant", report.compliant_pollutants, "success")}
+          ${pollutantFact("Non-compliant", report.non_compliant_pollutants, "danger")}
+          ${fact("Permit", PERMIT_TONES[report.permit_status] ?? ["neutral", report.permit_status ?? "-"])}
+          ${fact("Inspection", INSPECTION_TONES[report.inspection_status] ?? ["neutral", report.inspection_status ?? "-"])}
+        </div>
+        ${breakdown && Object.keys(breakdown).length ? `
+          <section>
+            <h5 class="report-section-title"><i class="bi bi-pie-chart" aria-hidden="true"></i>
+              Score breakdown</h5>
+            ${UI.scoreBreakdown(breakdown)}
+          </section>` : ""}
+        ${explanationTable(details)}
+        ${points ? `
+          <section>
+            <h5 class="report-section-title"><i class="bi bi-list-check" aria-hidden="true"></i> Analysis</h5>
+            <ul class="report-points">${points}</ul>
+          </section>` : ""}
+        ${inconsistencies ? `
+          <section>
+            <h5 class="report-section-title"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+              Inconsistencies</h5>
+            <ul class="report-warning-list">${inconsistencies}</ul>
+          </section>` : ""}
+        <div class="report-callout"><strong>Conclusion.</strong> ${UI.escape(report.conclusion ?? "")}</div>
+      </div>
+    </article>`;
+}
+
+const downloadReportPdf = (id) =>
+  requestBlob(`/api/admin/applications/${encodeURIComponent(id)}/report.pdf`);
+
+async function downloadReport(button) {
+  const id = button.dataset.downloadReport;
+  UI.setBusy(button, true);
+  try {
+    const blob = await downloadReportPdf(id);
+    const url = URL.createObjectURL(blob);
+    const link = Object.assign(document.createElement("a"), {
+      href: url, download: `ecocert-report-request-${id}.pdf`,
+    });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  } catch (error) {
+    UI.showAlert(error.message);
+  } finally {
+    UI.setBusy(button, false);
+  }
 }
 
 function renderAnalysis(detail) {
@@ -198,7 +331,7 @@ function renderAnalysis(detail) {
       ${analysis.error_message
         ? `<div class="alert status-danger border-0 py-2">${UI.escape(analysis.error_message)}</div>` : ""}
       ${renderAgents(analysis.agents)}
-      ${renderReport(analysis.report)}
+      ${renderReport(analysis.report, analysis, detail)}
       ${renderDecision(detail)}`;
   }
   return `
@@ -400,6 +533,7 @@ function updateBatchBar() {
     ? `${count} request${count > 1 ? "s" : ""} selected. They run one after another.`
     : "Select requests to analyse them together.";
   button.disabled = count === 0 || Boolean(batchWatch);
+  requestsList.querySelector("#batch-bar")?.classList.toggle("is-active", count > 0 || Boolean(batchWatch));
   const all = requestsList.querySelector("[data-batch-all]");
   if (all) {
     const boxes = requestsList.querySelectorAll("[data-batch-select]");
@@ -514,6 +648,11 @@ requestsList.addEventListener("click", async (event) => {
   const batchLaunch = event.target.closest("[data-batch-launch]");
   if (batchLaunch) {
     launchSelected(batchLaunch);
+    return;
+  }
+  const pdf = event.target.closest("[data-download-report]");
+  if (pdf) {
+    downloadReport(pdf);
     return;
   }
   const launch = event.target.closest("[data-run-analysis]");
