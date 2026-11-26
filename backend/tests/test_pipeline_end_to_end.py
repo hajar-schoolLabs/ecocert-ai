@@ -341,3 +341,16 @@ def test_a_pdf_as_sensor_logs_gives_a_clear_error(db_session, admin, application
     db_session.expire_all()
     analysis = db_session.query(Analysis).filter_by(application_id=application.id).one()
     assert "report.pdf" in analysis.error_message and "codec" not in analysis.error_message
+
+
+def test_the_admin_downloads_the_report_as_pdf(
+    client, admin, login, register_and_login, db_session, application, fake_ollama,
+):
+    run(db_session, application, admin)
+    url = f"/api/admin/applications/{application.id}/report.pdf"
+
+    response = client.get(url, headers=login(admin.email))
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.content.startswith(b"%PDF")
+    assert client.get(url, headers=register_and_login("other@example.com")).status_code == 403
