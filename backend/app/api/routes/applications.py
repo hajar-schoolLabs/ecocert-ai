@@ -1,12 +1,13 @@
 """Factory API routes: only a signed-in FACTORY reaches them (get_current_factory); every service call checks ownership."""
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.dependencies import get_current_factory
 from app.services import factory_application_service as services
+from app.services import notification_service
 from app.schemas.factory_application import (
     ApplicationCreate,
     ApplicationDetail,
@@ -87,10 +88,14 @@ def delete_draft(
 @applications_router.post("/{application_id}/submit", response_model=ApplicationRead)
 def submit_application(
     application_id: int,
+    background_tasks: BackgroundTasks,
     factory: Factory = Depends(get_current_factory),
     db: Session = Depends(get_db),
 ):
-    return services.submit_application(db, factory, application_id)
+    result = services.submit_application(db, factory, application_id)
+    # Spec §3.2: confirmation to the factory and notification to the admins, sent after the answer
+    notification_service.queue_submission_emails(db, application_id, background_tasks)
+    return result
 
 
 @applications_router.post(
