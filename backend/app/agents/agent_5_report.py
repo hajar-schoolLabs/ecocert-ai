@@ -133,6 +133,44 @@ def _inconsistency_texts(agent_3_output: dict) -> list[str]:
     return texts
 
 
+def _number(value) -> float | None:
+    try:
+        return float(value) if value is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _pollutant_details(agent_4_output: dict) -> list[dict]:
+    """For each pollutant: value, limit, gap to the limit and points won (spec §9)."""
+    details = []
+    for row in agent_4_output.get("criteria_results") or []:
+        if not isinstance(row, dict) or not row.get("code"):
+            continue
+        code, unit = row["code"], row.get("unit") or ""
+        value = _number(row.get("retained_value", row.get("declared_value")))
+        limit = _number(row.get("limit"))
+        gap = round((value - limit) / limit * 100, 1) if value is not None and limit else None
+        points, max_points = _number(row.get("points")) or 0.0, _number(row.get("max_points")) or 0.0
+        status = row.get("compliance_status") or "UNDETERMINED"
+        if value is None:
+            explanation = f"{code}: no value declared, so it needs review and wins 0 of {max_points:g} points."
+        else:
+            side = f"{abs(gap):g}% {'above' if gap > 0 else 'below'} the limit" if gap is not None else "compared with the limit"
+            explanation = (
+                f"{code}: {value:g} {unit} is {side} of {limit:g} {unit}: "
+                f"{points:g} of {max_points:g} points."
+            ).replace("  ", " ")
+        if row.get("is_blocking") and status == "NON_COMPLIANT":
+            explanation += " Blocking criterion: the request cannot be certified."
+        details.append({
+            "code": code, "unit": unit or None, "value": value, "limit": limit,
+            "gap_percent": gap, "compliance_status": status, "points": points,
+            "max_points": max_points, "is_blocking": bool(row.get("is_blocking")),
+            "explanation": explanation,
+        })
+    return details
+
+
 def _facts_from_agents(agent_3_output: dict, agent_4_output: dict) -> dict:
     """Report fields that are copied from Agents 3 and 4, not written by the LLM."""
     score = agent_4_output.get("overall_score")
@@ -150,6 +188,11 @@ def _facts_from_agents(agent_3_output: dict, agent_4_output: dict) -> dict:
         "inconsistencies": _inconsistency_texts(agent_3_output),
         "permit_status": _permit_status(agent_3_output),
         "inspection_status": _inspection_status(agent_3_output),
+        "pollutant_details": _pollutant_details(agent_4_output),
+        "score_breakdown": {
+            key: float(value) for key, value in (agent_4_output.get("score_breakdown") or {}).items()
+            if _number(value) is not None
+        },
     }
 
 
