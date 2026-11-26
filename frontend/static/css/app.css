@@ -761,3 +761,56 @@ body.is-ready .page-loader {
   border-radius: 0.75rem;
   font-size: 1.25rem;
 }
+
+/* Admin requests: launch several requests at once */
+.batch-cell {
+  width: 2.5rem;
+}
+
+.batch-bar {
+  position: sticky;
+  top: 0.75rem;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--eco-green-400);
+  border-radius: 0.875rem;
+  background: linear-gradient(90deg, #fff 0%, var(--eco-success-bg) 140%);
+  box-shadow: 0 6px 18px rgba(22, 42, 28, 0.08);
+}
+
+.batch-bar-text {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.batch-bar-icon {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.625rem;
+  background: var(--eco-green-800);
+  color: #fff;
+}
+
+.batch-progress {
+  flex: 1 1 14rem;
+  min-width: 12rem;
+}
+
+.batch-progress .progress {
+  height: 0.5rem;
+  background-color: var(--eco-neutral-bg);
+}
+
+.batch-progress .progress-bar {
+  background-color: var(--eco-green-700);
+}
