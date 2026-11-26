@@ -128,7 +128,21 @@ Invoke-RestMethod -Method Post -Uri http://localhost:8000/api/auth/register -Con
 docker compose exec db psql -U ecocert -d ecocert -c "select id, name, email, role, is_active from users order by id;"
 ```
 
-#### 5.4 Optional: demo data
+#### 5.4 Open the database with Adminer
+
+Open http://localhost:8081 and fill in:
+
+| Field | Value |
+|-------|-------|
+| System | **PostgreSQL** (MySQL is selected by default) |
+| Server | `db` (not `localhost`) |
+| Username | `ecocert` |
+| Password | `ecocert_dev_password` |
+| Database | `ecocert` (the tests use `ecocert_test`) |
+
+If you changed `POSTGRES_USER`, `POSTGRES_PASSWORD` or `POSTGRES_DB` in your `.env`, use your values.
+
+#### 5.5 Optional: demo data
 
 ```powershell
 docker compose exec backend python -m scripts.seed_dev
