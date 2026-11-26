@@ -24,6 +24,7 @@ from app.models.analysis import Analysis
 from app.models.application import Application
 from app.models.enums import AgentCode, DecisionStatus
 from app.models.user import User
+from app.agents.agent_5_report import _pollutant_details
 from app.services import decision_service, notification_service
 from app.models.enums import ApplicationStatus as AS
 from app.models.standard_version import StandardVersion
@@ -130,8 +131,21 @@ def _latest_analysis(a: Application) -> dict | None:
             for code in AGENT_ORDER if code in executions
         ],
         "report": report,
+        # Explainability from Agent 4: also shown for reports written before Agent 5 had it
+        "scoring": _scoring(executions.get(AgentCode.SCORING)),
         # The admin decision taken on this analysis, if any
         "decision": _decision(analysis),
+    }
+
+
+def _scoring(execution) -> dict | None:
+    """Score breakdown and per-pollutant explanation of a completed Agent 4."""
+    output = execution.output_json if execution is not None else None
+    if not isinstance(output, dict):
+        return None
+    return {
+        "score_breakdown": output.get("score_breakdown") or {},
+        "pollutant_details": _pollutant_details(output),
     }
 
 
