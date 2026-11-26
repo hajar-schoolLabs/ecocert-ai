@@ -150,6 +150,43 @@ docker compose exec backend python -m scripts.seed_dev
 
 It creates `admin@example.com`, `factory@example.com` and a **fictional** standard "Gold Eco Label". The passwords are printed by the script. Use it only for a quick demo: the fictional standard is not a real one, and the team decided to test with real standards.
 
+#### 5.6 Optional: receive the emails in your Gmail
+
+Without this step, no email leaves your PC: the reset link and the notifications (request submitted, decision) are only written to the backend logs:
+
+```powershell
+docker compose logs backend | Select-String "email not sent" -Context 0,8
+```
+
+To receive them in your real Gmail inbox:
+
+1. Turn on **2-Step Verification**: https://myaccount.google.com/security
+2. Create an **app password**: https://myaccount.google.com/apppasswords (name it `EcoCert`). Google shows 16 letters. Your normal Gmail password does **not** work here.
+3. In your `.env` (step 3), fill the email block. Write the 16 letters **without spaces**, and use the same Gmail address for `SMTP_USER` and `FROM_EMAIL`:
+
+   ```
+   SMTP_HOST=smtp.gmail.com
+   SMTP_PORT=587
+   SMTP_USER=your.address@gmail.com
+   SMTP_PASSWORD=abcdefghijklmnop
+   FROM_EMAIL=your.address@gmail.com
+   ```
+
+4. Recreate the backend so it reads the new `.env` (`restart` is not enough):
+
+   ```powershell
+   docker compose -f docker-compose.yml -f docker-compose.ai.yml up -d backend
+   ```
+
+5. Test: http://localhost:8080/forgot-password with the email of one of your accounts. The email arrives in 1-2 minutes; check **Spam** too.
+
+| Log line | Fix |
+|----------|-----|
+| `SMTPAuthenticationError` | Wrong app password, or spaces left in it |
+| `email not sent: SMTP not configured` | The backend was not recreated (step 4), or `SMTP_USER` / `FROM_EMAIL` is empty |
+
+> `.env` now holds a real password: **never commit it** (it is in `.gitignore`; stage files one by one, never `git add .`). The emails go to the address of the account in **your** database, so use a real address when you create the account you test with.
+
 ### 6. Test the full flow
 
 | Step | Who | Where | Files |
