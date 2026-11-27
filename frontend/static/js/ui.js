@@ -189,7 +189,9 @@ const UI = (() => {
   const COMPLIANCE_STATUS = {
     COMPLIANT: { label: "Compliant", tone: "success" },
     NON_COMPLIANT: { label: "Non-compliant", tone: "danger" },
-    UNDETERMINED: { label: "Undetermined", tone: "neutral" },
+    // UNDETERMINED: { label: "Undetermined", tone: "neutral" },
+    // Spec color code: green / orange / red. A value to review is orange.
+    UNDETERMINED: { label: "To review", tone: "warning" },
   };
 
   const RECOMMENDATION = {
