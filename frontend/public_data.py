@@ -123,6 +123,25 @@ async def list_factories(q: str = "", sector: str = "", country: str = "") -> li
     return [_factory(r) for r in rows]
 
 
+async def list_rankings() -> list[dict]:
+    """Certified factories ranked by score, one group per standard (GET /api/public/rankings)."""
+    if USE_MOCK:
+        groups: dict[str, list] = {}
+        for f in MOCK_FACTORIES:
+            groups.setdefault(f["standard"], []).append(dict(f))
+        rankings = []
+        for standard, rows in sorted(groups.items()):
+            rows.sort(key=lambda r: -r["global_score"])
+            for rank, row in enumerate(rows, start=1):
+                row["rank"] = rank
+            scores = [r["global_score"] for r in rows]
+            rankings.append({"standard": standard, "factory_count": len(rows), "best_score": max(scores),
+                              "average_score": round(sum(scores) / len(scores), 2), "factories": rows})
+        return rankings
+    groups = await _get("/api/public/rankings")
+    return [{**g, "factories": [_factory(r) for r in g["factories"]]} for g in groups]
+
+
 async def get_factory(factory_id: int) -> dict:
     if USE_MOCK:
         for f in MOCK_FACTORIES:
