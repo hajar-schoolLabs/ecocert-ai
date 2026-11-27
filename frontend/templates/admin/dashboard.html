@@ -1,5 +1,7 @@
 {% extends "admin/base.html" %}
 
+{#
+{% raw %}
 {% block content %}
 <div class="alert alert-info" role="status">
     Sign-in and admin navigation are ready. Business indicators are not available yet.
@@ -10,4 +12,20 @@
         <p class="mb-0">No statistics or business data is displayed for now.</p>
     </div>
 </div>
+{% endblock %}
+{% endraw %}
+The placeholder above is replaced by the statistical dashboard (bonus of the spec).
+#}
+
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', path='css/admin-dashboard.css') }}">
+<div id="admin-dashboard" aria-live="polite"></div>
+{% endblock %}
+
+{% block vendor_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block admin_page_scripts %}
+<script src="{{ url_for('static', path='js/pages/admin-dashboard.js') }}"></script>
 {% endblock %}
