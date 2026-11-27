@@ -547,6 +547,7 @@ def get_result(db: Session, factory: Factory, application_id: int) -> dict:
                 "unit": row.criterion.unit,
                 "is_blocking": row.criterion.is_blocking,
                 "compliance_status": row.compliance_status,
+                "retained_value": float(row.retained_value) if row.retained_value is not None else None,
             }
             for row in results
         ],

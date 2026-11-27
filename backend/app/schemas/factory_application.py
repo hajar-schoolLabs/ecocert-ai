@@ -142,7 +142,13 @@ class ProgressRead(BaseModel):
 
 
 class CriterionResultRead(BaseModel):
-    """Compliant or not, per criterion. No measured value, no evidence."""
+    # """Compliant or not, per criterion. No measured value, no evidence."""
+    """Compliant or not, per criterion, with the value used by the score.
+
+    retained_value is the factory's own declared value (Agent 4 keeps the sensor
+    reading as indicative only). Sensor readings and evidence stay admin-only.
+    The results page needed it: its chart and its "Value" column were empty.
+    """
     criterion_id: int
     code: str
     label: str
@@ -152,6 +158,7 @@ class CriterionResultRead(BaseModel):
     # is_blocking: bool
     is_blocking: Optional[bool] = None  # optional since migration 62f4d0b38c12
     compliance_status: ComplianceStatus
+    retained_value: Optional[float] = None
 
 
 class DecisionRead(BaseModel):
