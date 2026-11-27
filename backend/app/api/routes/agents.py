@@ -1,4 +1,6 @@
 """HTTP routes to trigger AI agents."""
+from datetime import date
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
@@ -182,19 +184,19 @@ def extract_emissions(
 @router.post("/analyses/{analysis_id}/verify")
 def verify_analysis(
     analysis_id: int,
-    evaluation_date: str,
+    evaluation_date: date,
     sensor_date_column: str | None = None,
     sensor_columns: list[dict] | None = None,
     db: Session = Depends(get_db),
     user: User = Depends(require_admin),
 ):
-    """Trigger Agent 3 (verification) for an analysis.
-    `evaluation_date` must be an ISO date string.
+    """Trigger Agent 3 (verification) for an analysis.
+    `evaluation_date` must be an ISO date (e.g. YYYY-MM-DD).
     Optional sensor configuration can be supplied.
     """
     # from app.services import agent_3_service, agent_2_service
     from app.services import agent_3_service  # agent_2_service was unused
-    from datetime import datetime
+    # from datetime import datetime
     from app.models import agent_execution, enums
 
     # Retrieve Agent 2 output (emissions) from DB
@@ -215,7 +217,7 @@ def verify_analysis(
             db,
             analysis_id,
             agent_2_output,
-            evaluation_date=datetime.fromisoformat(evaluation_date).date(),
+            evaluation_date=evaluation_date,
             sensor_date_column=sensor_date_column,
             sensor_columns=sensor_columns or (),
         )

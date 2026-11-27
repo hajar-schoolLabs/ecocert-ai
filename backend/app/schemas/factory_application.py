@@ -152,6 +152,7 @@ class CriterionResultRead(BaseModel):
     # is_blocking: bool
     is_blocking: Optional[bool] = None  # optional since migration 62f4d0b38c12
     compliance_status: ComplianceStatus
+    retained_value: Optional[float] = None
 
 
 class DecisionRead(BaseModel):

@@ -3,6 +3,19 @@ let currentPdfUrl = null;
 let nextCriterionIndex = 0;
 let latestVersionLoad = 0;
 
+// shared defaults applied to any new criterion card (extracted or manually added).
+const CRITERION_DEFAULTS = {
+  code: "",
+  label: "",
+  operator: "<=",
+  threshold_value: "",
+  unit: "mg/Nm³",
+  // "Daily average" matches the most common comparison basis used in emission standards.
+  comparison_basis: "Daily average",
+  weight: null,
+  is_blocking: null,
+};
+
 function extractedCriterionDrafts(extracted) {
   if (!extracted || typeof extracted !== "object") return [];
 
@@ -13,14 +26,10 @@ function extractedCriterionDrafts(extracted) {
     for (const [name, threshold] of Object.entries(values)) {
       if (threshold === null) continue;
       drafts.push({
+        ...CRITERION_DEFAULTS,
         code: name,
         label: name,
-        operator: "",
         threshold_value: threshold,
-        unit: "",
-        comparison_basis: "",
-        weight: "",
-        is_blocking: "",
       });
     }
   }
@@ -318,16 +327,7 @@ versionDetail.addEventListener("click", async (event) => {
   if (event.target.closest("[data-add-criterion]")) {
     document.getElementById("criterion-editors").insertAdjacentHTML(
       "beforeend",
-      renderCriterionEditor({
-        code: "",
-        label: "",
-        operator: "",
-        threshold_value: "",
-        unit: "",
-        comparison_basis: "",
-        weight: "",
-        is_blocking: "",
-      }),
+      renderCriterionEditor({ ...CRITERION_DEFAULTS }),
     );
     return;
   }
