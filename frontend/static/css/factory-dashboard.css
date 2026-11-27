@@ -1,4 +1,194 @@
-/* Factory dashboard (factory/dashboard.html). Builds on admin-dashboard.css (.dash-*). */
+/* Factory dashboard (factory/dashboard.html). Uses the tokens of app.css. */
+
+/* Shared dashboard layout (.dash-*), the same as the admin dashboard of Chaimaa. Kept here so the factory page does not depend on admin-dashboard.css. */
+
+/* ── Hero ── */
+.dash-hero {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem 2rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.5rem;
+  padding: 2rem 2.25rem;
+  border-radius: 1.4rem;
+  color: #f6f1e7;
+  background:
+    radial-gradient(circle at 85% 20%, rgba(187, 162, 132, 0.35), transparent 40%),
+    radial-gradient(circle at 10% 110%, rgba(120, 158, 138, 0.45), transparent 45%),
+    linear-gradient(125deg, #162a1c 0%, #234736 55%, #3c6751 100%);
+  box-shadow: 0 22px 40px -24px rgba(22, 42, 28, 0.75);
+}
+
+.dash-hero::after {
+  position: absolute;
+  right: -3rem;
+  bottom: -4rem;
+  width: 16rem;
+  height: 16rem;
+  border: 2.5rem solid rgba(246, 241, 231, 0.05);
+  border-radius: 50%;
+  content: "";
+}
+
+.dash-hero-text { position: relative; z-index: 1; max-width: 38rem; }
+
+.dash-eyebrow {
+  color: #bba284;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.dash-hero h2 {
+  margin: 0.35rem 0 0.5rem;
+  color: #fff;
+  font-size: 1.9rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.dash-hero p { margin-bottom: 1.2rem; color: rgba(246, 241, 231, 0.85); }
+.dash-hero p strong { color: #f4d7a8; }
+
+.dash-hero-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.dash-hero-actions .btn { border-radius: 999px; padding: 0.5rem 1.1rem; font-weight: 500; }
+.dash-hero-actions .btn-light { color: #234736; }
+
+.dash-hero-score {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  color: rgba(246, 241, 231, 0.85);
+  font-size: 0.85rem;
+}
+
+.dash-hero-score .score-ring { box-shadow: 0 0 0 0.45rem rgba(246, 241, 231, 0.08); }
+
+/* ── Key figures ── */
+.dash-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.dash-kpi {
+  position: relative;
+  display: grid;
+  gap: 0.1rem;
+  padding: 1.1rem 1.2rem 1rem;
+  border-radius: 1.1rem;
+  background: #fff;
+  color: inherit;
+  text-decoration: none;
+  box-shadow: 0 2px 10px rgba(22, 42, 28, 0.06);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.dash-kpi::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  border-radius: 1.1rem 0 0 1.1rem;
+  background: var(--tone);
+  content: "";
+}
+
+a.dash-kpi:hover { transform: translateY(-3px); box-shadow: 0 14px 28px -16px rgba(22, 42, 28, 0.45); }
+
+.dash-kpi-icon {
+  display: grid;
+  place-items: center;
+  width: 2.3rem;
+  height: 2.3rem;
+  margin-bottom: 0.55rem;
+  border-radius: 0.75rem;
+  background: var(--tone-bg);
+  color: var(--tone-text);
+  font-size: 1.1rem;
+}
+
+.dash-kpi-value { font-size: 1.75rem; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; }
+.dash-kpi-label { font-size: 0.85rem; font-weight: 500; }
+.dash-kpi-hint { color: var(--bs-secondary-color); font-size: 0.75rem; }
+
+/* ── Cards grid ── */
+.dash-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.dash-span-2 { grid-column: span 2; }
+.dash-span-3 { grid-column: 1 / -1; }
+
+.dash-card {
+  padding: 1.3rem 1.4rem;
+  border-radius: 1.1rem;
+  background: #fff;
+  box-shadow: 0 2px 10px rgba(22, 42, 28, 0.06);
+}
+
+.dash-card header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.dash-card h3 { margin: 0; font-size: 1rem; font-weight: 600; }
+.dash-card header span { color: var(--bs-secondary-color); font-size: 0.75rem; }
+
+/* Lists and links */
+.dash-list { display: grid; gap: 0.75rem; margin: 0 0 0.9rem; padding: 0; list-style: none; }
+.dash-list li { display: flex; align-items: center; gap: 0.75rem; }
+
+.dash-avatar {
+  display: grid;
+  flex: 0 0 2.3rem;
+  place-items: center;
+  height: 2.3rem;
+  border-radius: 0.75rem;
+  background: linear-gradient(135deg, #3c6751, #789e8a);
+  color: #fff;
+  font-weight: 600;
+}
+
+.dash-link { font-size: 0.85rem; font-weight: 500; text-decoration: none; }
+.dash-link .bi { transition: transform 0.15s ease; }
+.dash-link:hover .bi { transform: translateX(3px); }
+
+.dash-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+  padding: 1.5rem 0.5rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.dash-empty .bi { font-size: 1.6rem; color: var(--eco-gold-300); }
+
+@media (max-width: 1199.98px) {
+  .dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-span-2, .dash-span-3 { grid-column: 1 / -1; }
+}
+
+@media (max-width: 767.98px) {
+  .dash-grid { grid-template-columns: 1fr; }
+  .dash-hero { padding: 1.5rem; }
+  .dash-hero h2 { font-size: 1.5rem; }
+}
+
+/* ── Factory-specific ── */
 
 .fdash-hero {
   background:
