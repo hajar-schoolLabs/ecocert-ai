@@ -366,3 +366,14 @@ def test_the_factory_result_has_the_score_breakdown(
     assert set(result["score_breakdown"]) == {"pollutants", "coherence", "permit",
                                               "additional", "inspection", "history"}
     assert round(sum(result["score_breakdown"].values()), 2) == float(result["global_score"])
+
+
+def test_the_factory_result_shows_its_declared_values(
+    client, admin, login, db_session, application, fake_ollama,
+):
+    run(db_session, application, admin)
+    result = client.get(f"/api/applications/{application.id}/result",
+                        headers=login("atlas@example.com", "Password123!")).json()
+    values = {row["code"]: row["retained_value"] for row in result["criteria"]}
+    assert all(value is not None for code, value in values.items() if code in {"NOx", "SO2", "PM"})
+    assert all("sensor_value" not in row for row in result["criteria"])
