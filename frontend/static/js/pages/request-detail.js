@@ -457,9 +457,9 @@ function limitText(criterion) {
 }
 
 function criterionRow(criterion) {
-  const value = criterion.retained_value === null
-    ? "-"
-    : `${criterion.retained_value} ${criterion.unit}`;
+  const value = criterion.retained_value != null
+    ? `${criterion.retained_value} ${criterion.unit}`
+    : "-";
   // On phones, value and limit move under the name so the result stays visible.
   return `
     <tr class="${criterion.is_blocking ? "criterion-blocking" : ""}">
@@ -493,6 +493,9 @@ function decisionHtml(decision) {
 function renderResults(result) {
   const compliant = result.criteria.filter((row) => row.compliance_status === "COMPLIANT").length;
   const nonCompliant = result.criteria.filter((row) => row.compliance_status === "NON_COMPLIANT").length;
+  const hasMeasured = result.criteria.some(
+    (row) => row.retained_value != null && Number(row.threshold_value) !== 0,
+  );
 
   resultsSection.innerHTML = `
     <div class="row g-3 mb-3">
@@ -521,6 +524,7 @@ function renderResults(result) {
       </div>
     </div>
 
+    ${hasMeasured ? `
     <div class="card mb-3"><div class="card-body">
       <h3 class="card-title">Values compared to thresholds</h3>
       <p class="small text-secondary">
@@ -528,7 +532,7 @@ function renderResults(result) {
       </p>
       <div class="chart-box"><canvas id="criteria-chart" role="img"
         aria-label="Chart of each criterion value as a percentage of its threshold. The table below gives the same data."></canvas></div>
-    </div></div>
+    </div></div>` : ""}
 
     <div class="card"><div class="card-body">
       <h3 class="card-title">Criteria</h3>
@@ -545,7 +549,9 @@ function renderResults(result) {
       </table>
     </div></div>`;
 
-  renderChart(result.criteria);
+  if (hasMeasured) {
+    renderChart(result.criteria);
+  }
 }
 
 /**
@@ -554,8 +560,9 @@ function renderResults(result) {
  */
 function renderChart(criteria) {
   const measured = criteria.filter(
-    (row) => row.retained_value !== null && Number(row.threshold_value) !== 0,
+    (row) => row.retained_value != null && Number(row.threshold_value) !== 0,
   );
+  if (!measured.length) return;
   const ratio = (row) => Math.round((Number(row.retained_value) / Number(row.threshold_value)) * 100);
 
   Chart.defaults.font.family = '"Poppins", system-ui, sans-serif';

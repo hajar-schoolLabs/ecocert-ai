@@ -86,8 +86,19 @@ function renderRequests(applications) {
 function renderDetail(detail) {
   const documents = detail.documents.length
     ? detail.documents.map((d) => `
-        <li>${UI.escape(DOCUMENT_LABELS[d.document_type] ?? d.document_type)} :
-          ${UI.escape(d.original_filename)} <span class="text-secondary">(${formatSize(d.size_bytes)}, uploaded on ${UI.formatDate(d.uploaded_at)})</span>
+        <li class="d-flex flex-wrap align-items-center justify-content-between py-1 border-bottom">
+          <div class="me-2">
+            <strong>${UI.escape(DOCUMENT_LABELS[d.document_type] ?? d.document_type)}</strong>:
+            ${UI.escape(d.original_filename)}
+            <span class="text-secondary small">(${formatSize(d.size_bytes)}, uploaded on ${UI.formatDate(d.uploaded_at)})</span>
+          </div>
+          <div>
+            <button class="btn btn-outline-primary btn-sm py-0 px-2" type="button"
+                    data-view-document="${UI.escape(d.id)}" data-app-id="${UI.escape(detail.id)}"
+                    data-filename="${UI.escape(d.original_filename)}" data-mime="${UI.escape(d.mime_type)}">
+              <i class="bi bi-eye me-1" aria-hidden="true"></i> View / Download
+            </button>
+          </div>
         </li>`).join("")
     : '<li class="text-secondary">No documents.</li>';
   const history = detail.status_history.map((h) => `
@@ -95,14 +106,9 @@ function renderDetail(detail) {
           ${h.from_status ? `${UI.escape(REQUEST_STATUS_LABELS[h.from_status] ?? h.from_status)} → ` : ""}${UI.escape(REQUEST_STATUS_LABELS[h.to_status] ?? h.to_status)}
           <span class="text-secondary">(${UI.escape(h.reason)})</span>
         </li>`).join("");
-  // return `
-  //   <div class="row g-4 py-2">
-  //     <div class="col-md-6"><h3 class="h6">Documents</h3><ul class="mb-0">${documents}</ul></div>
-  //     <div class="col-md-6"><h3 class="h6">History</h3><ul class="mb-0">${history}</ul></div>
-  //   </div>`;
   return `
     <div class="row g-4 py-2">
-      <div class="col-md-6"><h3 class="h6">Documents</h3><ul class="mb-0">${documents}</ul></div>
+      <div class="col-md-6"><h3 class="h6">Documents</h3><ul class="list-unstyled mb-0">${documents}</ul></div>
       <div class="col-md-6"><h3 class="h6">History</h3><ul class="mb-0">${history}</ul></div>
       <div class="col-12" data-analysis-panel="${UI.escape(detail.id)}">${renderAnalysis(detail)}</div>
     </div>`;
@@ -142,14 +148,19 @@ function renderAgents(agents) {
   return `<ul class="list-unstyled d-grid gap-1 mb-3">${items}</ul>`;
 }
 
-function renderReport(report) {
+function renderReport(report, detail) {
   if (!report) return "";
   const points = (report.analysis ?? []).map((p) => `<li>${UI.escape(p)}</li>`).join("");
   const list = (title, values) => values?.length
     ? `<p class="mb-1"><strong>${title}:</strong> ${values.map(UI.escape).join(", ")}</p>` : "";
   return `
-    <div class="border rounded p-3 bg-white">
-      <h4 class="h6">Report (Agent 5)</h4>
+    <div class="border rounded p-3 bg-white mt-3">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+        <h4 class="h6 mb-0">Report (Agent 5)</h4>
+        <button class="btn btn-outline-danger btn-sm" type="button" data-download-report="${UI.escape(detail.id)}">
+          <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i> Save as PDF
+        </button>
+      </div>
       <p>${UI.escape(report.factory_summary ?? "")}</p>
       ${points ? `<ul>${points}</ul>` : ""}
       ${list("Compliant pollutants", report.compliant_pollutants)}
@@ -177,7 +188,7 @@ function renderAnalysis(detail) {
       ${analysis.error_message
         ? `<div class="alert status-danger border-0 py-2">${UI.escape(analysis.error_message)}</div>` : ""}
       ${renderAgents(analysis.agents)}
-      ${renderReport(analysis.report)}
+      ${renderReport(analysis.report, detail)}
       ${renderDecision(detail)}`;
   }
   return `
@@ -357,6 +368,59 @@ async function loadRequests() {
 }
 
 requestsList.addEventListener("click", async (event) => {
+  const viewDocBtn = event.target.closest("[data-view-document]");
+  if (viewDocBtn) {
+    const docId = viewDocBtn.dataset.viewDocument;
+    const appId = viewDocBtn.dataset.appId;
+    const filename = viewDocBtn.dataset.filename || `document_${docId}`;
+    const mime = viewDocBtn.dataset.mime || "";
+
+    UI.setBusy(viewDocBtn, true);
+    try {
+      const blob = await API.getAdminDocumentFile(appId, docId);
+      const url = URL.createObjectURL(blob);
+
+      if (mime.includes("pdf") || filename.toLowerCase().endsWith(".pdf")) {
+        window.open(url, "_blank");
+      } else {
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (error) {
+      alert(`Failed to load document: ${error.message}`);
+    } finally {
+      UI.setBusy(viewDocBtn, false);
+    }
+    return;
+  }
+
+  const downloadReportBtn = event.target.closest("[data-download-report]");
+  if (downloadReportBtn) {
+    const appId = downloadReportBtn.dataset.downloadReport;
+    UI.setBusy(downloadReportBtn, true);
+    try {
+      const blob = await API.getAdminReportPdf(appId);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `certification_report_request_${appId}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (error) {
+      alert(`Failed to download report PDF: ${error.message}`);
+    } finally {
+      UI.setBusy(downloadReportBtn, false);
+    }
+    return;
+  }
+
   const launch = event.target.closest("[data-run-analysis]");
   if (launch) {
     launchAnalysis(launch);
