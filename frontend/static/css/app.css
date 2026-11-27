@@ -1047,3 +1047,41 @@ body.is-ready .page-loader {
 
 .explain-table td { vertical-align: middle; }
 .explain-table .explain-text { max-width: 26rem; color: var(--bs-secondary-color); font-size: 0.82rem; }
+
+/* ── Factory results: colors and legend ── */
+.result-score-card {
+  border-top: 4px solid var(--tone);
+}
+
+.result-score-text {
+  color: var(--tone-text);
+  font-weight: 500;
+}
+
+.result-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.result-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.8rem;
+}
+
+.result-legend i {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: 0.3rem;
+  border-radius: 0.2rem;
+  vertical-align: -0.05rem;
+}
+
+/* In the colored results, the edge gives the result: a blocking but compliant row stays white */
+.result-row.criterion-blocking td {
+  background-color: transparent;
+}
