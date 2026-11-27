@@ -225,4 +225,13 @@ const API = {
 
   getProgress: (id) => request(`${ENDPOINTS.applications}/${id}/progress`),
   getResult: (id) => request(`${ENDPOINTS.applications}/${id}/result`),
+
+  getAdminDocumentFile: (applicationId, documentId) =>
+    requestBlob(
+      `/api/admin/applications/${encodeURIComponent(applicationId)}/documents/${encodeURIComponent(documentId)}/file`,
+    ),
+  getAdminReportPdf: (applicationId) =>
+    requestBlob(
+      `/api/admin/applications/${encodeURIComponent(applicationId)}/report/pdf`,
+    ),
 };

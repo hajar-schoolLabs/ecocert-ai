@@ -122,3 +122,76 @@ def test_draft_detail_is_404_and_factory_is_refused(client):
     assert client.get(f"/api/admin/applications/{draft_id}").status_code == 404
     state["admin"] = False
     assert client.get("/api/admin/applications").status_code == 403
+
+
+def test_admin_download_document_file(client, db_session):
+    from pathlib import Path
+    from app.core.config import settings
+
+    state["admin"] = True
+    app_id = client.get("/api/admin/applications").json()[0]["id"]
+    doc = db_session.query(Document).filter(Document.application_id == app_id, Document.superseded_at == None).first()
+
+    target_path = Path(settings.UPLOAD_DIR) / doc.storage_key
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    target_path.write_bytes(b"%PDF-1.4 test document content")
+
+    resp = client.get(f"/api/admin/applications/{app_id}/documents/{doc.id}/file")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"] == "application/pdf"
+    assert "inline" in resp.headers["content-disposition"]
+    assert resp.content == b"%PDF-1.4 test document content"
+
+    # Unauthorized if not admin
+    state["admin"] = False
+    assert client.get(f"/api/admin/applications/{app_id}/documents/{doc.id}/file").status_code == 403
+    state["admin"] = True
+
+
+def test_admin_download_report_pdf(client, db_session):
+    import json
+    from app.models.analysis import Analysis
+    from app.models.enums import AnalysisStatus, Recommendation
+
+    state["admin"] = True
+    app_id = client.get("/api/admin/applications").json()[0]["id"]
+
+    # Before analysis exists -> 404
+    assert client.get(f"/api/admin/applications/{app_id}/report/pdf").status_code == 404
+
+    # Add an analysis with report
+    admin = db_session.query(User).filter(User.role == UserRole.ADMIN).first()
+    report_data = {
+        "factory_summary": "Atlas Cement is an industrial plant.",
+        "score": 85.0,
+        "recommendation": "FAVORABLE",
+        "analysis": ["Low dust emissions", "Proper water treatment"],
+        "compliant_pollutants": ["CO2", "SO2"],
+        "non_compliant_pollutants": [],
+        "permit_status": "VALID",
+        "inspection_status": "CONFORMING",
+        "conclusion": "Facility complies with all standards.",
+    }
+    analysis = Analysis(
+        application_id=app_id,
+        attempt_number=1,
+        triggered_by=admin.id,
+        status=AnalysisStatus.COMPLETED,
+        global_score=85.0,
+        recommendation=Recommendation.FAVORABLE,
+        report=json.dumps(report_data),
+    )
+    db_session.add(analysis)
+    db_session.commit()
+
+    resp = client.get(f"/api/admin/applications/{app_id}/report/pdf")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"] == "application/pdf"
+    assert "attachment" in resp.headers["content-disposition"]
+    assert resp.content.startswith(b"%PDF-1.4")
+
+    # Unauthorized if not admin
+    state["admin"] = False
+    assert client.get(f"/api/admin/applications/{app_id}/report/pdf").status_code == 403
+    state["admin"] = True
+

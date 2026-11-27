@@ -15,18 +15,22 @@ from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.database import get_db
 from app.core.dependencies import require_admin
+from app.core.storage import StoragePathError, resolve_storage_path
 from app.models.analysis import Analysis
 from app.models.application import Application
+from app.models.document import Document
 from app.models.enums import AgentCode, DecisionStatus
 from app.models.user import User
 from app.services import decision_service
 from app.models.enums import ApplicationStatus as AS
 from app.models.standard_version import StandardVersion
+from app.services.pdf_report_service import generate_certification_report_pdf
 
 router = APIRouter(dependencies=[Depends(require_admin)])
 
@@ -161,3 +165,70 @@ def take_decision(
                                   body.justification, body.valid_until)
     return {"decision": row.decision, "justification": row.justification,
             "decided_at": row.decided_at, "valid_until": row.valid_until}
+
+
+@router.get("/{application_id}/documents/{document_id}/file")
+def get_document_file(
+    application_id: int,
+    document_id: int,
+    db: Session = Depends(get_db),
+):
+    """View or download an uploaded document (PDF or CSV) attached to an application."""
+    doc = (
+        db.query(Document)
+        .filter(Document.id == document_id, Document.application_id == application_id)
+        .first()
+    )
+    if not doc:
+        raise HTTPException(404, "Document not found")
+    try:
+        file_path = resolve_storage_path(doc.storage_key)
+    except StoragePathError as err:
+        raise HTTPException(404, f"Invalid storage path: {err}")
+    if not file_path.is_file():
+        raise HTTPException(404, "Document file not found on disk")
+
+    media_type = doc.mime_type or (
+        "application/pdf" if doc.original_filename.lower().endswith(".pdf") else "text/csv"
+    )
+    return FileResponse(
+        file_path,
+        media_type=media_type,
+        headers={"Content-Disposition": f'inline; filename="{doc.original_filename}"'},
+    )
+
+
+@router.get("/{application_id}/report/pdf")
+def get_report_pdf(
+    application_id: int,
+    db: Session = Depends(get_db),
+):
+    """Download the final certification report (Agent 5) as a PDF."""
+    a = (
+        db.query(Application)
+        .options(*_load(), selectinload(Application.analyses).selectinload(Analysis.decision))
+        .filter(Application.id == application_id, Application.status != AS.DRAFT)
+        .first()
+    )
+    if not a:
+        raise HTTPException(404, "Application not found")
+    if not a.analyses:
+        raise HTTPException(404, "No analysis found for this application")
+
+    latest = max(a.analyses, key=lambda x: x.attempt_number)
+    if not latest.report:
+        raise HTTPException(404, "No report available for this analysis")
+
+    try:
+        report_data = json.loads(latest.report)
+    except Exception as exc:
+        raise HTTPException(500, f"Malformed analysis report: {exc}")
+
+    pdf_bytes = generate_certification_report_pdf(a, latest, report_data)
+    filename = f"certification_report_request_{application_id}.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
