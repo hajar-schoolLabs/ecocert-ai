@@ -1085,3 +1085,46 @@ body.is-ready .page-loader {
 .result-row.criterion-blocking td {
   background-color: transparent;
 }
+
+/* Admin: Agent 1 extraction followed in the worker */
+.extraction-progress {
+  display: flex;
+  gap: 0.9rem;
+  align-items: flex-start;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--eco-green-400);
+  border-radius: 0.875rem;
+  background: linear-gradient(120deg, #fff 0%, var(--eco-success-bg) 160%);
+}
+
+.extraction-icon {
+  display: grid;
+  flex: 0 0 2.5rem;
+  place-items: center;
+  height: 2.5rem;
+  border-radius: 0.75rem;
+  background: var(--eco-neutral-bg);
+  color: var(--eco-brown-700);
+  font-size: 1.15rem;
+}
+
+.extraction-icon.is-running {
+  background: var(--eco-green-800);
+  color: #fff;
+  animation: extraction-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes extraction-pulse {
+  50% { box-shadow: 0 0 0 0.45rem rgba(60, 103, 81, 0.18); }
+}
+
+.extraction-bar {
+  height: 0.45rem;
+  background-color: var(--eco-neutral-bg);
+}
+
+.extraction-bar .progress-bar { background-color: var(--eco-green-700); }
+
+@media (prefers-reduced-motion: reduce) {
+  .extraction-icon.is-running { animation: none; }
+}
