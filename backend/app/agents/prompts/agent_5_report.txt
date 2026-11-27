@@ -29,3 +29,14 @@ RULES:
 - If a piece of information is missing, say that it is missing.
 - Use clear, professional English.
 - Return ONLY the JSON, no markdown, no text outside the JSON.
+- For NOx, SO2, and PM, retrieve the reference limit from
+  Agent 1's "pollutants" object. Match each pollutant by its exact key.
+- Compare each declared emission from Agent 2 against its corresponding
+  Agent 1 limit. Do not say the limit is missing if it is present.
+- State the declared value, reference limit, and comparison result
+  explicitly for each pollutant.
+- A declared value at or below its reference limit is below or equal
+  to that numerical benchmark. Do not claim full regulatory compliance
+  based only on these three comparisons.
+- Never contradict the compliance status or decision in REPORT FACTS.
+- If any required information is missing, explicitly identify it.
