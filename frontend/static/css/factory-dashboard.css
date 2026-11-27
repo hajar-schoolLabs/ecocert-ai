@@ -1,0 +1,136 @@
+/* Factory dashboard (factory/dashboard.html). Builds on admin-dashboard.css (.dash-*). */
+
+.fdash-hero {
+  background:
+    radial-gradient(circle at 92% 15%, rgba(244, 215, 168, 0.35), transparent 38%),
+    radial-gradient(circle at 0% 120%, rgba(120, 158, 138, 0.5), transparent 45%),
+    linear-gradient(125deg, #234736 0%, #3c6751 60%, #5b8266 100%);
+}
+
+.fdash-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.1rem;
+  margin-bottom: 0.9rem !important;
+}
+
+.fdash-meta .bi { margin-right: 0.3rem; color: #f4d7a8; }
+
+.fdash-seal {
+  display: inline-flex;
+  gap: 0.45rem;
+  align-items: center;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid rgba(246, 241, 231, 0.35);
+  border-radius: 999px;
+  background: rgba(246, 241, 231, 0.1);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.fdash-seal.is-certified {
+  border-color: transparent;
+  background: linear-gradient(90deg, #f4d7a8, #e8c07d);
+  color: #3a2516;
+  box-shadow: 0 8px 20px -10px rgba(232, 192, 125, 0.9);
+}
+
+.fdash-hero-art {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 8.5rem;
+  height: 8.5rem;
+  border-radius: 50%;
+  background: rgba(246, 241, 231, 0.1);
+  box-shadow: inset 0 0 0 0.6rem rgba(246, 241, 231, 0.06);
+  color: #f4d7a8;
+  font-size: 3.6rem;
+}
+
+.fdash-kpis { grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); }
+
+.fdash-stack { display: grid; gap: 1.25rem; align-content: start; }
+
+/* Next step */
+.fdash-next-body { display: flex; gap: 1rem; align-items: flex-start; }
+
+.fdash-next-icon {
+  display: grid;
+  flex: 0 0 3.2rem;
+  place-items: center;
+  height: 3.2rem;
+  border-radius: 1rem;
+  background: var(--eco-success-bg);
+  color: var(--eco-green-800);
+  font-size: 1.4rem;
+}
+
+.fdash-next-icon.is-needs_revision,
+.fdash-next-icon.is-draft { background: #fbe8cf; color: #7a3a0a; }
+.fdash-next-icon.is-processing { background: var(--eco-green-800); color: #fff; animation: fdash-pulse 1.8s ease-in-out infinite; }
+
+@keyframes fdash-pulse { 50% { box-shadow: 0 0 0 0.5rem rgba(60, 103, 81, 0.16); } }
+
+.fdash-journey {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px dashed var(--bs-border-color);
+}
+
+/* Latest score */
+.fdash-score-body { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: center; }
+.fdash-score-side { flex: 1 1 14rem; }
+
+/* Emissions vs limits */
+.fdash-gauges { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
+
+.fdash-gauge {
+  position: relative;
+  height: 0.7rem;
+  border-radius: 999px;
+  background: var(--tone-bg);
+}
+
+.fdash-gauge i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--tone-bg), var(--tone));
+}
+
+/* The limit: a dark tick on the gauge */
+.fdash-gauge b {
+  position: absolute;
+  top: -0.2rem;
+  bottom: -0.2rem;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: #4a3121;
+}
+
+.fdash-gauge-text { color: var(--tone-text); font-size: 0.75rem; font-weight: 500; }
+
+/* Documents checklist */
+.fdash-checklist { display: grid; gap: 0.8rem; margin: 0; padding: 0; list-style: none; }
+.fdash-checklist li { display: flex; gap: 0.75rem; align-items: flex-start; font-size: 0.9rem; }
+
+.fdash-checklist .bi {
+  display: grid;
+  flex: 0 0 2.1rem;
+  place-items: center;
+  height: 2.1rem;
+  border-radius: 0.65rem;
+  background: var(--eco-cream-soft);
+  color: var(--eco-green-700);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fdash-next-icon.is-processing { animation: none; }
+}
+
+@media (max-width: 767.98px) {
+  .fdash-hero-art { display: none; }
+}
