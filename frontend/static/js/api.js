@@ -174,6 +174,9 @@ const API = {
       `${ENDPOINTS.agents}/standards/${encodeURIComponent(standardId)}/versions/${encodeURIComponent(versionNumber)}/extract-criteria`,
       { method: "POST" },
     ),
+  /** Agent 1 queued in the worker: waiting, running, success or error. */
+  getExtractionStatus: (taskId) =>
+    request(`${ENDPOINTS.agents}/extractions/${encodeURIComponent(taskId)}`),
   replaceStandardVersionCriteria: (standardId, versionNumber, criteria) =>
     request(
       `${ENDPOINTS.standards}${encodeURIComponent(standardId)}/versions/${encodeURIComponent(versionNumber)}/criteria`,

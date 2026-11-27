@@ -201,6 +201,7 @@ function renderVersion(standard, version) {
             <p class="text-secondary mt-2 mb-0">
               The raw output is kept separate from the validated criteria.
             </p>
+            <div class="extraction-progress mt-3" id="extraction-progress" hidden aria-live="polite"></div>
             <details class="mt-3">
               <summary>View the raw output</summary>
               <pre class="bg-body-tertiary p-3 mt-2 rounded text-wrap" id="raw-extracted-criteria"></pre>
@@ -332,13 +333,16 @@ versionDetail.addEventListener("click", async (event) => {
   if (extractButton) {
     UI.setBusy(extractButton, true);
     try {
-      await API.extractStandardCriteria(window.standardId, window.versionNumber);
+      // await API.extractStandardCriteria(window.standardId, window.versionNumber);
+      const answer = await API.extractStandardCriteria(window.standardId, window.versionNumber);
+      // With the worker the API answers at once: follow the task until it ends.
+      if (answer?.status === "queued") await waitForExtraction(answer.task_id);
       UI.showAlert("The extraction is complete. The raw output has been saved.", "success");
       await loadVersion();
     } catch (error) {
       UI.showAlert(error.message);
     } finally {
-      UI.setBusy(extractButton, false);
+      if (extractButton.isConnected) UI.setBusy(extractButton, false);
     }
     return;
   }
@@ -363,6 +367,55 @@ versionDetail.addEventListener("click", async (event) => {
   const removeButton = event.target.closest("[data-remove-criterion]");
   if (removeButton) removeButton.closest(".criterion-edit-card").remove();
 });
+
+const EXTRACTION_STEPS = {
+  waiting: ["bi-hourglass-split", "Waiting in the queue", "The worker finishes the current task first (an analysis can take several minutes)."],
+  running: ["bi-cpu", "Agent 1 is reading the standard", "Mistral on CPU takes about 8 minutes. You can leave this page: the result is saved."],
+};
+
+function renderExtractionProgress(state, startedAt) {
+  const box = document.getElementById("extraction-progress");
+  if (!box) return;
+  const [icon, title, text] = EXTRACTION_STEPS[state] ?? EXTRACTION_STEPS.waiting;
+  const seconds = Math.round((Date.now() - startedAt) / 1000);
+  const elapsed = `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, "0")} s`;
+  box.hidden = false;
+  box.innerHTML = `
+    <div class="extraction-icon is-${state}"><i class="bi ${icon}" aria-hidden="true"></i></div>
+    <div class="flex-grow-1">
+      <div class="d-flex justify-content-between gap-2">
+        <strong>${title}</strong><span class="text-secondary small">${elapsed}</span>
+      </div>
+      <p class="small text-secondary mb-2">${text}</p>
+      <div class="progress extraction-bar"><div class="progress-bar progress-bar-striped progress-bar-animated"
+        style="width: ${state === "running" ? Math.min(95, 10 + seconds / 6) : 6}%"></div></div>
+    </div>`;
+}
+
+const EXTRACTION_POLL_MS = 5000;
+const EXTRACTION_MAX_MS = 60 * 60 * 1000; // the worker stops a task after 1 hour
+
+/** Reads the task state every 5 s until Agent 1 has finished. */
+async function waitForExtraction(taskId) {
+  const startedAt = Date.now();
+  let state = "waiting";
+  const timer = setInterval(() => renderExtractionProgress(state, startedAt), 1000);
+  renderExtractionProgress(state, startedAt);
+  try {
+    while (Date.now() - startedAt < EXTRACTION_MAX_MS) {
+      await new Promise((resolve) => setTimeout(resolve, EXTRACTION_POLL_MS));
+      const answer = await API.getExtractionStatus(taskId);
+      if (answer.status === "success") return;
+      if (answer.status === "error") throw new Error(`Agent 1 failed: ${answer.detail ?? "unknown error"}`);
+      state = answer.status;
+    }
+    throw new Error("The extraction is still running. Refresh the page later to see the result.");
+  } finally {
+    clearInterval(timer);
+    const box = document.getElementById("extraction-progress");
+    if (box) box.hidden = true;
+  }
+}
 
 versionDetail.addEventListener("submit", async (event) => {
   if (event.target.id !== "criteria-form") return;
