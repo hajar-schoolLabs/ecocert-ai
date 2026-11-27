@@ -13,7 +13,9 @@ ENV PYTHONUNBUFFERED=1
 # Python deps. Use requirements-ai.txt for the optional AI image.
 ARG REQUIREMENTS_FILE=requirements.txt
 COPY requirements.txt requirements-ai.txt ./
-RUN pip install --no-cache-dir -r ${REQUIREMENTS_FILE}
+# Package downloads can be slow on some networks. Give pip more time and retry
+# transient failures so a temporary PyPI timeout does not fail the image build.
+RUN pip install --no-cache-dir --timeout 120 --retries 5 -r ${REQUIREMENTS_FILE}
 
 # App code
 COPY . .
