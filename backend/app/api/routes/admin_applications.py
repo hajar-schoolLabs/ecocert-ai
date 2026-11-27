@@ -14,7 +14,7 @@ import json
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, joinedload, selectinload
@@ -27,7 +27,7 @@ from app.models.application import Application
 from app.models.document import Document
 from app.models.enums import AgentCode, DecisionStatus
 from app.models.user import User
-from app.services import decision_service
+from app.services import decision_service, notification_service
 from app.models.enums import ApplicationStatus as AS
 from app.models.standard_version import StandardVersion
 from app.services.pdf_report_service import generate_certification_report_pdf
@@ -157,12 +157,15 @@ class DecisionIn(BaseModel):
 def take_decision(
     application_id: int,
     body: DecisionIn,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     admin: User = Depends(require_admin),
 ):
     """The admin certifies, certifies with conditions, rejects, or asks for corrections."""
     row = decision_service.decide(db, application_id, admin.id, body.decision,
                                   body.justification, body.valid_until)
+    # Spec §15: the factory is told about the decision by email, after the answer
+    notification_service.queue_decision_emails(db, row, background_tasks)
     return {"decision": row.decision, "justification": row.justification,
             "decided_at": row.decided_at, "valid_until": row.valid_until}
 
