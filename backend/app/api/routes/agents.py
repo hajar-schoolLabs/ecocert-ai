@@ -167,6 +167,23 @@ def extract_criteria(
             detail="Extraction is only allowed on draft versions.",
         )
 
+    if settings.USE_WORKER:
+        # Agent 1 runs in the worker: the answer comes back at once with a task id
+        from app.workers.tasks import run_extraction
+
+        try:
+            task = run_extraction.delay(standard_id, version_number)
+        except Exception as exc:
+            raise HTTPException(
+                503, "The task queue (Redis) is not reachable. Try again later.",
+            ) from exc
+        return {
+            "status": "queued",
+            "task_id": task.id,
+            "standard_id": standard_id,
+            "version_number": version_number,
+        }
+
     try:
         from app.services import agent_1_service
 
@@ -190,6 +207,28 @@ def extract_criteria(
         raise HTTPException(500, "Agent 1 failed") from e
 
     
+@router.get("/extractions/{task_id}")
+def extraction_status(task_id: str, user: User = Depends(require_admin)):
+    """State of an Agent 1 extraction queued in the worker.
+
+    waiting (in the queue, maybe behind an analysis) -> running -> success | error
+    """
+    from celery.result import AsyncResult
+
+    from app.workers.celery_app import celery_app
+
+    result = AsyncResult(task_id, app=celery_app)
+    state = result.state
+    if state == "SUCCESS":
+        value = result.result if isinstance(result.result, dict) else {}
+        if value.get("status") == "error":
+            return {"task_id": task_id, "status": "error", "detail": value.get("error")}
+        return {"task_id": task_id, "status": "success"}
+    if state == "FAILURE":
+        return {"task_id": task_id, "status": "error", "detail": str(result.result)[:500]}
+    return {"task_id": task_id, "status": "running" if state == "STARTED" else "waiting"}
+
+
 @router.post("/analyses/{analysis_id}/extract-emissions")
 def extract_emissions(
     analysis_id: int,    
