@@ -1,0 +1,81 @@
+{% extends "public/base.html" %}
+{% from "public/_icons.html" import icon %}
+
+{% block title %}Rankings – EcoCert{% endblock %}
+
+{% block content %}
+<section class="container page">
+  <h1 class="page-title">Rankings</h1>
+  <p class="page-intro">The certified factories of each standard, from the best environmental score.
+    Only valid certifications are ranked; equal scores share the same place.</p>
+
+  {% if error %}
+  <div class="state state-error" role="alert">
+    {{ icon('alert', 28) }}
+    <p>Unable to reach the API. Check that the backend is running on port 8000.</p>
+  </div>
+  {% elif not rankings %}
+  <div class="state" role="status">
+    {{ icon('trophy', 28) }}
+    <p>No factory is certified yet. The rankings appear after the first certification.</p>
+  </div>
+  {% else %}
+  {% for group in rankings %}
+  <article class="ranking" aria-labelledby="ranking-{{ loop.index }}">
+    <header class="ranking-head">
+      <div>
+        <span class="tag tag-peach">{{ icon('badge-check', 14) }} Standard</span>
+        <h2 id="ranking-{{ loop.index }}">{{ group.standard }}</h2>
+      </div>
+      <dl class="ranking-stats">
+        <div><dt>Factories</dt><dd>{{ group.factory_count }}</dd></div>
+        <div><dt>Best score</dt><dd>{{ group.best_score|round|int if group.best_score is not none else '-' }}</dd></div>
+        <div><dt>Average</dt><dd>{{ group.average_score|round(1) if group.average_score is not none else '-' }}</dd></div>
+      </dl>
+    </header>
+
+    {% set podium = group.factories[:3] %}
+    <ol class="podium" style="--places: {{ podium|length }}" aria-label="Top 3 of {{ group.standard }}">
+      {% for f in podium %}
+      <li class="podium-step podium-{{ loop.index }}">
+        <a href="/usines/{{ f.id }}" class="podium-card">
+          <span class="podium-medal rank-{{ f.rank if f.rank <= 3 else 3 }}" aria-label="Rank {{ f.rank }}">{{ f.rank }}</span>
+          <h3>{{ f.factory_name }}</h3>
+          <p class="podium-meta">{{ f.sector }} · {{ f.country }}</p>
+          <div class="podium-score">
+            <span>{{ f.global_score|round(1) if f.global_score is not none else '-' }}</span><small>/100</small>
+          </div>
+          <div class="podium-bar" aria-hidden="true"><i style="width: {{ f.global_score or 0 }}%"></i></div>
+          {% if f.decision == 'CONDITIONAL' %}<p class="podium-note">Certified with conditions</p>{% endif %}
+        </a>
+      </li>
+      {% endfor %}
+    </ol>
+
+    {% if group.factories|length > 3 %}
+    <div class="ranking-table-wrap">
+      <table class="ranking-table">
+        <thead><tr><th scope="col">Rank</th><th scope="col">Factory</th><th scope="col">Country</th>
+          <th scope="col">Score</th><th scope="col">Certified on</th></tr></thead>
+        <tbody>
+          {% for f in group.factories[3:] %}
+          <tr>
+            <td><span class="rank-chip">{{ f.rank }}</span></td>
+            <td><a href="/usines/{{ f.id }}">{{ f.factory_name }}</a><span class="ranking-sector">{{ f.sector }}</span></td>
+            <td>{{ f.country }}</td>
+            <td>
+              <div class="ranking-score"><div class="podium-bar"><i style="width: {{ f.global_score or 0 }}%"></i></div>
+                <strong>{{ f.global_score|round(1) if f.global_score is not none else '-' }}</strong></div>
+            </td>
+            <td>{{ f.awarded_at|date_en }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </article>
+  {% endfor %}
+  {% endif %}
+</section>
+{% endblock %}
