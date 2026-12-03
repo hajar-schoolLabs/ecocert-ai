@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 
+{#
+{% raw %}
 {% block content %}
 <div class="row g-3 mb-4" id="stat-cards"></div>
 
@@ -19,4 +21,16 @@
 
 {% block page_scripts %}
 <script src="{{ url_for('static', path='js/pages/dashboard.js') }}"></script>
+{% endblock %}
+{% endraw %}
+The counters and the table above are now part of a full factory dashboard.
+#}
+
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', path='css/factory-dashboard.css') }}">
+<div id="factory-dashboard" aria-live="polite"></div>
+{% endblock %}
+
+{% block page_scripts %}
+<script src="{{ url_for('static', path='js/pages/factory-dashboard.js') }}"></script>
 {% endblock %}
