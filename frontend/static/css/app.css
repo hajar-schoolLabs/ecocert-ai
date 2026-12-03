@@ -761,3 +761,370 @@ body.is-ready .page-loader {
   border-radius: 0.75rem;
   font-size: 1.25rem;
 }
+
+/* Admin requests: launch several requests at once */
+.batch-cell {
+  width: 2.5rem;
+}
+
+.batch-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--eco-green-400);
+  border-radius: 0.875rem;
+  background: linear-gradient(90deg, #fff 0%, var(--eco-success-bg) 140%);
+  box-shadow: 0 6px 18px rgba(22, 42, 28, 0.08);
+}
+
+/* Sticky only while requests are selected, so it never hides an open report */
+.batch-bar.is-active {
+  position: sticky;
+  top: 0.75rem;
+  z-index: 5;
+}
+
+.batch-bar-text {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.batch-bar-icon {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.625rem;
+  background: var(--eco-green-800);
+  color: #fff;
+}
+
+.batch-progress {
+  flex: 1 1 14rem;
+  min-width: 12rem;
+}
+
+.batch-progress .progress {
+  height: 0.5rem;
+  background-color: var(--eco-neutral-bg);
+}
+
+.batch-progress .progress-bar {
+  background-color: var(--eco-green-700);
+}
+
+/* ── Result visuals: score ring, score breakdown, gap chips, points bars ── */
+.tone-success { --tone: #2f7a52; --tone-bg: #dbede2; --tone-text: #1f5138; }
+.tone-warning { --tone: #d08a2e; --tone-bg: #fbe8cf; --tone-text: #7a3a0a; }
+.tone-danger  { --tone: #b4472f; --tone-bg: #f7ddd5; --tone-text: #7a2a1b; }
+.tone-neutral { --tone: #bba284; --tone-bg: #ebe3d4; --tone-text: #4a3121; }
+
+.score-ring {
+  --size: 9.5rem;
+  --thickness: 0.8rem;
+  position: relative;
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background:
+    conic-gradient(var(--tone) calc(var(--score) * 1%), var(--tone-bg) 0);
+  box-shadow: 0 10px 24px -12px var(--tone);
+}
+
+.score-ring-sm { --size: 4.25rem; --thickness: 0.45rem; }
+
+.score-ring-inner {
+  display: grid;
+  place-items: center;
+  width: calc(var(--size) - 2 * var(--thickness));
+  height: calc(var(--size) - 2 * var(--thickness));
+  border-radius: 50%;
+  background: #fff;
+  text-align: center;
+  line-height: 1.1;
+}
+
+.score-ring-value {
+  color: var(--tone-text);
+  font-size: calc(var(--size) / 4);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.score-ring-caption {
+  color: var(--bs-secondary-color);
+  font-size: 0.75rem;
+}
+
+.score-ring-sm .score-ring-caption { display: none; }
+
+.breakdown {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.breakdown-row {
+  display: grid;
+  grid-template-columns: minmax(9rem, 13rem) 1fr 4.5rem;
+  gap: 0.75rem;
+  align-items: center;
+  font-size: 0.875rem;
+}
+
+.breakdown-label .bi {
+  margin-right: 0.35rem;
+  color: var(--eco-green-700);
+}
+
+.breakdown-track,
+.points-track {
+  overflow: hidden;
+  height: 0.6rem;
+  border-radius: 999px;
+  background: var(--eco-neutral-bg);
+}
+
+.breakdown-fill,
+.points-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tone);
+  transition: width 0.6s ease;
+}
+
+.breakdown-points {
+  color: var(--bs-secondary-color);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.breakdown-points strong { color: var(--eco-green-950); }
+
+.gap-chip {
+  display: inline-flex;
+  gap: 0.25rem;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: var(--tone-bg);
+  color: var(--tone-text);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.points-bar {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-width: 8rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.points-bar .points-track { flex: 1; height: 0.45rem; }
+
+/* A thin colored edge on each result row: green, orange or red */
+.result-row td:first-child { box-shadow: inset 4px 0 0 var(--tone); }
+
+@media (max-width: 575.98px) {
+  .breakdown-row { grid-template-columns: 1fr 4rem; }
+  .breakdown-track { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* ── Admin: AI report (Agent 5) ── */
+.report-card {
+  overflow: hidden;
+  border: 1px solid #e6dcc8;
+  border-radius: 1.1rem;
+  background: #fff;
+  box-shadow: 0 12px 32px -18px rgba(22, 42, 28, 0.35);
+}
+
+.report-hero {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  align-items: center;
+  padding: 1.5rem;
+  background:
+    radial-gradient(circle at 0% 0%, rgba(120, 158, 138, 0.22), transparent 55%),
+    linear-gradient(120deg, #fbf8f1 0%, #f1ebde 100%);
+}
+
+.report-hero h4 {
+  margin-bottom: 0.25rem;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.report-eyebrow {
+  color: var(--eco-gold-500);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.report-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.report-body {
+  display: grid;
+  gap: 1.5rem;
+  padding: 1.5rem;
+}
+
+.report-section-title {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.report-section-title .bi { color: var(--eco-green-700); }
+
+.report-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.75rem;
+}
+
+.report-fact {
+  padding: 0.75rem 0.9rem;
+  border-radius: 0.8rem;
+  background: var(--tone-bg);
+}
+
+.report-fact span {
+  display: block;
+  color: var(--tone-text);
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.report-fact strong { color: var(--tone-text); font-size: 1rem; }
+
+.report-points {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.report-points li + li { margin-top: 0.35rem; }
+
+.report-callout {
+  padding: 1rem 1.1rem;
+  border-left: 4px solid var(--eco-green-700);
+  border-radius: 0 0.75rem 0.75rem 0;
+  background: var(--eco-cream-soft);
+}
+
+.report-warning-list {
+  margin: 0;
+  padding: 0.75rem 1rem 0.75rem 2rem;
+  border-radius: 0.75rem;
+  background: #fbe8cf;
+  color: #7a3a0a;
+  font-size: 0.875rem;
+}
+
+.explain-table td { vertical-align: middle; }
+.explain-table .explain-text { max-width: 26rem; color: var(--bs-secondary-color); font-size: 0.82rem; }
+
+/* ── Factory results: colors and legend ── */
+.result-score-card {
+  border-top: 4px solid var(--tone);
+}
+
+.result-score-text {
+  color: var(--tone-text);
+  font-weight: 500;
+}
+
+.result-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.result-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.8rem;
+}
+
+.result-legend i {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: 0.3rem;
+  border-radius: 0.2rem;
+  vertical-align: -0.05rem;
+}
+
+/* In the colored results, the edge gives the result: a blocking but compliant row stays white */
+.result-row.criterion-blocking td {
+  background-color: transparent;
+}
+
+/* Admin: Agent 1 extraction followed in the worker */
+.extraction-progress {
+  display: flex;
+  gap: 0.9rem;
+  align-items: flex-start;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--eco-green-400);
+  border-radius: 0.875rem;
+  background: linear-gradient(120deg, #fff 0%, var(--eco-success-bg) 160%);
+}
+
+.extraction-icon {
+  display: grid;
+  flex: 0 0 2.5rem;
+  place-items: center;
+  height: 2.5rem;
+  border-radius: 0.75rem;
+  background: var(--eco-neutral-bg);
+  color: var(--eco-brown-700);
+  font-size: 1.15rem;
+}
+
+.extraction-icon.is-running {
+  background: var(--eco-green-800);
+  color: #fff;
+  animation: extraction-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes extraction-pulse {
+  50% { box-shadow: 0 0 0 0.45rem rgba(60, 103, 81, 0.18); }
+}
+
+.extraction-bar {
+  height: 0.45rem;
+  background-color: var(--eco-neutral-bg);
+}
+
+.extraction-bar .progress-bar { background-color: var(--eco-green-700); }
+
+@media (prefers-reduced-motion: reduce) {
+  .extraction-icon.is-running { animation: none; }
+}

@@ -189,7 +189,9 @@ const UI = (() => {
   const COMPLIANCE_STATUS = {
     COMPLIANT: { label: "Compliant", tone: "success" },
     NON_COMPLIANT: { label: "Non-compliant", tone: "danger" },
-    UNDETERMINED: { label: "Undetermined", tone: "neutral" },
+    // UNDETERMINED: { label: "Undetermined", tone: "neutral" },
+    // Spec color code: green / orange / red. A value to review is orange.
+    UNDETERMINED: { label: "To review", tone: "warning" },
   };
 
   const RECOMMENDATION = {
@@ -347,6 +349,88 @@ const UI = (() => {
     button.disabled = busy;
   }
 
+
+  /* ── Result visuals shared by the admin report and the factory results ── */
+
+  // Spec thresholds: >= 80 certified (green), 60-79 conditional (orange), < 60 rejected (red)
+  function scoreTone(score) {
+    if (score === null || score === undefined || Number.isNaN(Number(score))) return "neutral";
+    if (Number(score) >= 80) return "success";
+    if (Number(score) >= 60) return "warning";
+    return "danger";
+  }
+
+  const SCORE_TONE_TEXT = {
+    success: "Certification range (80 and more)",
+    warning: "Conditional range (60 to 79)",
+    danger: "Rejection range (under 60)",
+    neutral: "No score",
+  };
+
+  /** A ring filled to the score, colored by its range. */
+  function scoreRing(score, { size = "lg", caption = "out of 100" } = {}) {
+    const value = score === null || score === undefined ? null : Math.round(Number(score) * 10) / 10;
+    const tone = scoreTone(value);
+    const percent = value === null ? 0 : Math.max(0, Math.min(100, value));
+    return `
+      <div class="score-ring score-ring-${size} tone-${tone}" style="--score: ${percent}"
+           role="img" aria-label="Score ${value ?? "not available"} out of 100. ${SCORE_TONE_TEXT[tone]}.">
+        <div class="score-ring-inner">
+          <span class="score-ring-value">${value ?? "-"}</span>
+          <span class="score-ring-caption">${escape(caption)}</span>
+        </div>
+      </div>`;
+  }
+
+  // Default weights of Agent 4 (README 13): the max of each part of the score
+  const SCORE_PARTS = [
+    ["pollutants", "Pollutants", 40, "bi-cloud-haze2"],
+    ["coherence", "Declared vs measured", 20, "bi-arrow-left-right"],
+    ["permit", "Permit", 15, "bi-file-earmark-check"],
+    ["additional", "Other pollutants", 10, "bi-plus-circle"],
+    ["inspection", "Inspection", 10, "bi-clipboard-check"],
+    ["history", "History", 5, "bi-clock-history"],
+  ];
+
+  /** One bar per part of the score: points won out of the weight. */
+  function scoreBreakdown(breakdown) {
+    if (!breakdown || !Object.keys(breakdown).length) return "";
+    const rows = SCORE_PARTS.filter(([key]) => breakdown[key] !== undefined).map(([key, label, max, icon]) => {
+      const points = Number(breakdown[key]);
+      const ratio = max ? Math.max(0, Math.min(1, points / max)) : 0;
+      const tone = ratio >= 0.8 ? "success" : ratio >= 0.4 ? "warning" : "danger";
+      return `
+        <div class="breakdown-row">
+          <div class="breakdown-label"><i class="bi ${icon}" aria-hidden="true"></i> ${escape(label)}</div>
+          <div class="breakdown-track" role="img" aria-label="${escape(label)}: ${points} of ${max} points">
+            <div class="breakdown-fill tone-${tone}" style="width: ${Math.round(ratio * 100)}%"></div>
+          </div>
+          <div class="breakdown-points"><strong>${points}</strong> / ${max}</div>
+        </div>`;
+    }).join("");
+    return `<div class="breakdown">${rows}</div>`;
+  }
+
+  /** "+12.5% above" in red, "-30% below" in green. */
+  function gapChip(gap) {
+    if (gap === null || gap === undefined) return '<span class="gap-chip tone-warning">No value</span>';
+    const above = Number(gap) > 0;
+    return `<span class="gap-chip tone-${above ? "danger" : "success"}">
+      <i class="bi bi-arrow-${above ? "up" : "down"}-right" aria-hidden="true"></i>
+      ${Math.abs(Number(gap))}% ${above ? "above" : "below"}</span>`;
+  }
+
+  /** Small bar: points of one pollutant out of its share. */
+  function pointsBar(points, maxPoints) {
+    const ratio = maxPoints ? Math.max(0, Math.min(1, Number(points) / Number(maxPoints))) : 0;
+    const tone = ratio >= 0.999 ? "success" : ratio > 0 ? "warning" : "danger";
+    return `
+      <div class="points-bar" role="img" aria-label="${points} of ${maxPoints} points">
+        <div class="points-track"><div class="points-fill tone-${tone}" style="width: ${Math.round(ratio * 100)}%"></div></div>
+        <span>${Number(points)} / ${Number(maxPoints)}</span>
+      </div>`;
+  }
+
   return {
     OUTCOME_LABELS, APPLICATION_STATUS, STANDARD_STATUS, AGENT_STATUS,
     COMPLIANCE_STATUS, RECOMMENDATION, DECISION,
@@ -354,5 +438,6 @@ const UI = (() => {
     normalizeStatus, allowedActions, lifecycleSteps, lifecycleBar, lifecycleMini,
     escape, badge, formatDate, submittedText, formatFileSize, validateFile,
     showLoading, showEmpty, showError, showAlert, requestsTable, readForm, setBusy,
+    scoreTone, scoreRing, scoreBreakdown, gapChip, pointsBar,
   };
 })();
