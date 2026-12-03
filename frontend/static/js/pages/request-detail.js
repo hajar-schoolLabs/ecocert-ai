@@ -16,11 +16,25 @@ const AGENT_STEPS = [
   { code: "REPORT", label: "Report" },
 ];
 
+// const CHART_COLORS = {
+//   COMPLIANT: "#3c6751",
+//   NON_COMPLIANT: "#9b3d2a",
+//   UNDETERMINED: "#bba284",
+//   threshold: "#4a3121",
+// };
+// The spec asks for a green / orange / red code: "undetermined" is orange now.
 const CHART_COLORS = {
-  COMPLIANT: "#3c6751",
-  NON_COMPLIANT: "#9b3d2a",
-  UNDETERMINED: "#bba284",
+  COMPLIANT: "#2f7a52",
+  NON_COMPLIANT: "#b4472f",
+  UNDETERMINED: "#d08a2e",
   threshold: "#4a3121",
+};
+const RESULT_TONES = { COMPLIANT: "success", NON_COMPLIANT: "danger", UNDETERMINED: "warning" };
+const SCORE_MESSAGES = {
+  success: "Your score is in the certification range (80 and more).",
+  warning: "Your score is in the conditional range (60 to 79).",
+  danger: "Your score is under 60, the minimum for a conditional certification.",
+  neutral: "No score is available.",
 };
 
 const OPERATOR_SYMBOLS = { "<": "<", "<=": "≤", ">": ">", ">=": "≥", "=": "=" };
@@ -462,7 +476,7 @@ function criterionRow(criterion) {
     : "-";
   // On phones, value and limit move under the name so the result stays visible.
   return `
-    <tr class="${criterion.is_blocking ? "criterion-blocking" : ""}">
+    <tr class="result-row tone-${RESULT_TONES[criterion.compliance_status] ?? "warning"} ${criterion.is_blocking ? "criterion-blocking" : ""}">
       <td>
         ${UI.escape(criterion.label)}
         ${criterion.is_blocking ? '<div class="blocking-tag">Blocking criterion</div>' : ""}
@@ -497,23 +511,29 @@ function renderResults(result) {
     (row) => row.retained_value != null && Number(row.threshold_value) !== 0,
   );
 
+  const undetermined = result.criteria.length - compliant - nonCompliant;
+  const tone = UI.scoreTone(result.global_score);
+
+  // The score was a plain number: it is now a ring colored by its range (green / orange / red).
   resultsSection.innerHTML = `
     <div class="row g-3 mb-3">
       <div class="col-md-4">
-        <div class="card h-100"><div class="card-body text-center">
+        <div class="card h-100 result-score-card tone-${tone}"><div class="card-body text-center">
           <h3 class="card-title">Global score</h3>
-          <div class="score-value">${Number(result.global_score)}</div>
-          <div class="text-secondary small">out of 100</div>
+          <div class="d-flex justify-content-center my-2">${UI.scoreRing(result.global_score)}</div>
+          <p class="small mb-0 result-score-text">${SCORE_MESSAGES[tone]}</p>
         </div></div>
       </div>
       <div class="col-md-4">
         <div class="card h-100"><div class="card-body">
           <h3 class="card-title">AI recommendation</h3>
           <div class="mb-2">${UI.badge(UI.RECOMMENDATION, result.recommendation)}</div>
-          <p class="small text-secondary mb-0">
-            ${compliant} compliant, ${nonCompliant} non-compliant.
-            The final decision belongs to the administrator.
-          </p>
+          <div class="result-counts mb-2">
+            <span class="gap-chip tone-success">${compliant} compliant</span>
+            <span class="gap-chip tone-danger">${nonCompliant} non-compliant</span>
+            ${undetermined > 0 ? `<span class="gap-chip tone-warning">${undetermined} to review</span>` : ""}
+          </div>
+          <p class="small text-secondary mb-0">The final decision belongs to the administrator.</p>
         </div></div>
       </div>
       <div class="col-md-4">
@@ -524,12 +544,24 @@ function renderResults(result) {
       </div>
     </div>
 
+    ${Object.keys(result.score_breakdown ?? {}).length ? `
+    <div class="card mb-3"><div class="card-body">
+      <h3 class="card-title">How your score is made</h3>
+      <p class="small text-secondary">Points won in each part of the evaluation, out of its weight.</p>
+      ${UI.scoreBreakdown(result.score_breakdown)}
+    </div></div>` : ""}
+
     ${hasMeasured ? `
     <div class="card mb-3"><div class="card-body">
       <h3 class="card-title">Values compared to thresholds</h3>
       <p class="small text-secondary">
         Each bar is the value as a percentage of its threshold. The dashed line marks the threshold.
       </p>
+      <div class="result-legend mb-2" aria-hidden="true">
+        <span><i style="background:${CHART_COLORS.COMPLIANT}"></i> Compliant</span>
+        <span><i style="background:${CHART_COLORS.UNDETERMINED}"></i> To review</span>
+        <span><i style="background:${CHART_COLORS.NON_COMPLIANT}"></i> Non-compliant</span>
+      </div>
       <div class="chart-box"><canvas id="criteria-chart" role="img"
         aria-label="Chart of each criterion value as a percentage of its threshold. The table below gives the same data."></canvas></div>
     </div></div>` : ""}
