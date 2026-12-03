@@ -23,4 +23,5 @@ celery_app.conf.update(
     accept_content=["json"],
     result_expires=24 * 3600,
     broker_connection_retry_on_startup=True,  # wait for Redis when both start together
+    task_track_started=True,       # the admin page can tell "waiting" from "running"
 )
