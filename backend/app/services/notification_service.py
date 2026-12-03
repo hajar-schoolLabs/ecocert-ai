@@ -4,6 +4,7 @@
 |--------------------------------|--------------------------------------------|
 | A factory submits a request    | the factory (confirmation), every admin    |
 | The admin records a decision   | the factory                                |
+| An analysis finishes or fails  | every admin (sent by the worker)           |
 
 The emails are built inside the request, while the session is open, and sent
 afterwards by FastAPI BackgroundTasks: a slow or broken SMTP server never delays
@@ -13,13 +14,15 @@ from dataclasses import dataclass
 from typing import List
 
 from fastapi import BackgroundTasks
+from loguru import logger
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.models.analysis import Analysis
 from app.models.application import Application
 from app.models.application_status_history import ApplicationStatusHistory
 from app.models.decision import Decision
-from app.models.enums import ApplicationStatus, DecisionStatus, UserRole
+from app.models.enums import AnalysisStatus, ApplicationStatus, DecisionStatus, UserRole
 from app.models.user import User
 from app.services.email_service import send_email
 
@@ -149,3 +152,52 @@ def queue_decision_emails(db: Session, decision: Decision, tasks: BackgroundTask
     if application is None:
         return
     tasks.add_task(send_all, decision_emails(application, decision))
+
+
+def analysis_emails(db: Session, analysis: Analysis) -> List[Email]:
+    """Tells every active admin that an analysis is completed or has failed."""
+    application = analysis.application
+    factory = application.factory
+    request_text = (
+        f"The analysis (attempt {analysis.attempt_number}) of request #{application.id} "
+        f"from {factory.name} for {_standard_label(application)}"
+    )
+    if analysis.status == AnalysisStatus.COMPLETED:
+        score = f"{float(analysis.global_score):.2f}" if analysis.global_score is not None else "-"
+        recommendation = analysis.recommendation.value if analysis.recommendation else "-"
+        subject = f"EcoCert AI: analysis of request #{application.id} completed ({score}/100)"
+        lines = [
+            f"{request_text} is completed.",
+            "",
+            f"Score: {score}/100",
+            f"AI recommendation: {recommendation}",
+            "",
+            "Read the report and take your decision:",
+            _link("/admin/requests"),
+        ]
+    else:
+        subject = f"EcoCert AI: analysis of request #{application.id} failed"
+        lines = [
+            f"{request_text} has failed.",
+            "",
+            f"Error: {analysis.error_message or 'unknown error'}",
+            "",
+            "You can run it again from the requests page:",
+            _link("/admin/requests"),
+        ]
+    details = "\n".join(lines) + "\n"
+    return [
+        Email(to=admin.email, subject=subject, body=f"Hello {admin.name},\n\n{details}")
+        for admin in _active_admins(db)
+    ]
+
+
+def notify_analysis_finished(db: Session, analysis_id: int) -> None:
+    """Called by the orchestrator after the final commit (COMPLETED or ERROR). Never raises."""
+    try:
+        analysis = db.get(Analysis, analysis_id)
+        if analysis is None or analysis.status not in (AnalysisStatus.COMPLETED, AnalysisStatus.ERROR):
+            return
+        send_all(analysis_emails(db, analysis))
+    except Exception as exc:  # an email problem must never hide the analysis result
+        logger.error("Could not send the analysis email for analysis {}: {!r}", analysis_id, exc)
