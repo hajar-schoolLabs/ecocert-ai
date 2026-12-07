@@ -33,6 +33,7 @@
         <a href="/" {% if active == 'home' %}aria-current="page"{% endif %}>Home</a>
         <a href="/standards" {% if active == 'standards' %}aria-current="page"{% endif %}>Standards</a>
         <a href="/usines" {% if active == 'factories' %}aria-current="page"{% endif %}>Certified factories</a>
+        <a href="/rankings" {% if active == 'rankings' %}aria-current="page"{% endif %}>Rankings</a>
         {# <a href="{{ APP_URL }}" class="btn btn-peach btn-sm">Sign in</a> #}
         {# Becomes "My space" when the visitor is already signed in (js/public-session.js) #}
         <a href="{{ APP_URL }}" class="btn btn-peach btn-sm" id="session-link"
@@ -51,6 +52,7 @@
       <div class="footer-links">
         <a href="/standards">Standards</a>
         <a href="/usines">Certified factories</a>
+        <a href="/rankings">Rankings</a>
       </div>
     </div>
   </footer>

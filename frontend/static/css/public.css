@@ -238,3 +238,98 @@ a.card:hover { transform: translateY(-4px); }
   * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
   .js .reveal { opacity: 1; transform: none; }
 }
+
+/* ---------- Rankings ---------- */
+.ranking {
+  margin-top: 2.5rem;
+  padding: 1.75rem;
+  border: 1px solid rgb(244 235 214 / 0.14);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(circle at 100% 0%, rgb(148 178 119 / 0.18), transparent 45%),
+    linear-gradient(160deg, rgb(47 101 91 / 0.55), rgb(31 69 48 / 0.2));
+}
+
+.ranking-head {
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1.25rem;
+}
+
+.ranking-head h2 { margin-top: 0.6rem; font-size: 1.5rem; font-weight: 700; }
+
+.ranking-stats { display: flex; gap: 0.75rem; margin: 0; }
+.ranking-stats div {
+  min-width: 6.5rem; padding: 0.6rem 0.9rem; border-radius: var(--radius);
+  background: rgb(244 235 214 / 0.08); text-align: center;
+}
+.ranking-stats dt { font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: rgb(244 235 214 / 0.7); }
+.ranking-stats dd { margin: 0; font-size: 1.35rem; font-weight: 700; color: var(--peach); }
+
+/* Podium: 2nd - 1st - 3rd, the winner raised in the middle */
+.podium {
+  display: grid; grid-template-columns: repeat(var(--places, 3), minmax(0, 20rem));
+  justify-content: center; align-items: end; gap: 1rem;
+  margin-top: 1.75rem;
+}
+.podium-step.podium-1 { order: 2; }
+.podium-step.podium-2 { order: 1; }
+.podium-step.podium-3 { order: 3; }
+
+.podium-card {
+  position: relative; display: block; padding: 2.4rem 1.25rem 1.4rem;
+  border-radius: var(--radius); background: var(--sand); color: var(--ink);
+  box-shadow: var(--shadow); text-align: center;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.podium-1 .podium-card {
+  padding-top: 3rem; padding-bottom: 2.2rem;
+  background: linear-gradient(170deg, #f6dfb9, var(--peach));
+}
+.podium-card:hover { transform: translateY(-4px); box-shadow: 0 18px 32px -14px rgb(0 0 0 / 0.55); }
+
+.podium-medal {
+  position: absolute; top: -1.35rem; left: 50%; transform: translateX(-50%);
+  display: grid; place-items: center; width: 2.7rem; height: 2.7rem; border-radius: 50%;
+  border: 3px solid var(--forest); font-size: 1.1rem; font-weight: 700; color: var(--ink);
+}
+.podium-medal.rank-1 { background: radial-gradient(circle at 30% 30%, #fff2c4, #d9a630); }
+.podium-medal.rank-2 { background: radial-gradient(circle at 30% 30%, #ffffff, #b9bdbf); }
+.podium-medal.rank-3 { background: radial-gradient(circle at 30% 30%, #f7d6b8, #b87333); }
+
+.podium-card h3 { font-size: 1.05rem; font-weight: 600; line-height: 1.3; }
+.podium-meta { margin-top: 0.2rem; font-size: 0.8rem; color: rgb(30 42 34 / 0.72); }
+.podium-score { margin-top: 0.9rem; color: var(--brown-dark); }
+.podium-score span { font-size: 2.1rem; font-weight: 700; line-height: 1; }
+.podium-1 .podium-score span { font-size: 2.6rem; }
+.podium-score small { font-size: 0.85rem; font-weight: 500; color: var(--brown); }
+.podium-note { margin-top: 0.6rem; font-size: 0.75rem; font-weight: 600; color: var(--brown); }
+
+.podium-bar {
+  overflow: hidden; height: 0.4rem; margin-top: 0.8rem; border-radius: 999px;
+  background: rgb(88 57 43 / 0.15);
+}
+.podium-bar i { display: block; height: 100%; border-radius: inherit; background: var(--teal-dark); }
+
+.ranking-table-wrap { margin-top: 1.75rem; overflow-x: auto; }
+.ranking-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.ranking-table th {
+  padding: 0.6rem 0.75rem; font-size: 0.72rem; font-weight: 500; letter-spacing: 0.06em;
+  text-align: left; text-transform: uppercase; color: rgb(244 235 214 / 0.7);
+}
+.ranking-table td { padding: 0.75rem; border-top: 1px solid rgb(244 235 214 / 0.12); }
+.ranking-table a { font-weight: 600; }
+.ranking-table a:hover { color: var(--peach); }
+.ranking-sector { display: block; font-size: 0.78rem; color: rgb(244 235 214 / 0.65); }
+.rank-chip {
+  display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%;
+  background: rgb(244 235 214 / 0.12); font-weight: 700;
+}
+.ranking-score { display: flex; align-items: center; gap: 0.6rem; min-width: 9rem; }
+.ranking-score .podium-bar { flex: 1; margin: 0; background: rgb(244 235 214 / 0.15); }
+.ranking-score .podium-bar i { background: var(--leaf); }
+
+@media (max-width: 720px) {
+  .podium { grid-template-columns: 1fr; gap: 1.75rem; }
+  .podium-step.podium-1, .podium-step.podium-2, .podium-step.podium-3 { order: 0; }
+  .ranking-stats { width: 100%; }
+  .ranking-stats div { flex: 1; min-width: 0; }
+}

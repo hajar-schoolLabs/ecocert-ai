@@ -109,6 +109,17 @@ async def factories_page(request: Request, q: str = "", sector: str = "", countr
     )
 
 
+@router.get("/rankings", response_class=HTMLResponse)
+async def rankings_page(request: Request):
+    error = False
+    rankings = []
+    try:
+        rankings = await data.list_rankings()
+    except (data.ApiError, data.NotFound):  # NotFound: a backend without the rankings route
+        error = True
+    return render(request, "public/rankings.html", active="rankings", rankings=rankings, error=error)
+
+
 @router.get("/usines/{factory_id}", response_class=HTMLResponse)
 async def factory_detail(request: Request, factory_id: int):
     try:
