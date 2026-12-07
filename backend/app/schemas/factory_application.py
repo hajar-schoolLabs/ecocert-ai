@@ -6,7 +6,7 @@ sensor_value, retained_value, evidence, justification of criterion results,
 agent output_json, storage_key and extracted_criteria.
 """
 from datetime import date, datetime
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -142,7 +142,13 @@ class ProgressRead(BaseModel):
 
 
 class CriterionResultRead(BaseModel):
-    """Compliant or not, per criterion. No measured value, no evidence."""
+    # """Compliant or not, per criterion. No measured value, no evidence."""
+    """Compliant or not, per criterion, with the value used by the score.
+
+    retained_value is the factory's own declared value (Agent 4 keeps the sensor
+    reading as indicative only). Sensor readings and evidence stay admin-only.
+    The results page needed it: its chart and its "Value" column were empty.
+    """
     criterion_id: int
     code: str
     label: str
@@ -174,6 +180,8 @@ class ResultRead(BaseModel):
     non_compliant_count: int
     criteria: List[CriterionResultRead]
     decision: Optional[DecisionRead] = None
+    # Points of each part of the score (Agent 4): pollutants, coherence, permit...
+    score_breakdown: Dict[str, float] = {}
 
 
 # ─── History ───

@@ -23,12 +23,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import settings
+from app.models.agent_execution import AgentExecution
 from app.models.analysis import Analysis
 from app.models.application import Application
 from app.models.application_status_history import ApplicationStatusHistory
 from app.models.criterion_result import CriterionResult
 from app.models.document import Document
 from app.models.enums import (
+    AgentCode,
     AnalysisStatus,
     ApplicationStatus,
     ComplianceStatus,
@@ -550,7 +552,22 @@ def get_result(db: Session, factory: Factory, application_id: int) -> dict:
             for row in results
         ],
         "decision": decision,
+        "score_breakdown": _score_breakdown(db, analysis.id),
     }
+
+
+def _score_breakdown(db: Session, analysis_id: int) -> dict:
+    """Points per part of the score, from the Agent 4 output (no measured value in it)."""
+    execution = (
+        db.query(AgentExecution)
+        .filter(AgentExecution.analysis_id == analysis_id, AgentExecution.agent_code == AgentCode.SCORING)
+        .first()
+    )
+    output = execution.output_json if execution is not None else None
+    breakdown = output.get("score_breakdown") if isinstance(output, dict) else None
+    if not isinstance(breakdown, dict):
+        return {}
+    return {key: float(value) for key, value in breakdown.items() if isinstance(value, (int, float))}
 
 
 # ─── History ───

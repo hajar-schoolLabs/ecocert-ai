@@ -7,6 +7,7 @@ Montage dans main.py :
   GET /api/public/standards                         normes ayant au moins une version PUBLISHED
   GET /api/public/factories?q=&sector=&country=     usines certifiées (décision GRANTED ou CONDITIONAL, non expirée)
   GET /api/public/factories/{id}                    détail d'une usine certifiée
+  GET /api/public/rankings                          classement des usines certifiées par score, par norme
 
 Aucune donnée sensible : pas d'e-mail, de téléphone, de documents ni de rapport.
 Les noms de champs sont ceux que lisent les gabarits du site public.
@@ -113,6 +114,37 @@ def public_factories(
         and (not sector or r["sector"].lower() == sector.lower())
         and (not country or r["country"].lower() == country.lower())
     ]
+
+
+@router.get("/rankings")
+def public_rankings(db: Session = Depends(get_db)):
+    """Certified factories ranked by score, one ranking per standard (bonus of the spec).
+
+    Same factories as the directory: only a valid GRANTED or CONDITIONAL decision.
+    Equal scores share the same rank (1, 2, 2, 4).
+    """
+    groups: dict[str, dict] = {}
+    for row in _certified_rows(db):
+        group = groups.setdefault(row["standard"], {"standard": row["standard"], "factories": []})
+        group["factories"].append(row)
+    rankings = []
+    for group in groups.values():
+        factories = sorted(group["factories"],
+                           key=lambda r: (-(r["global_score"] or 0), r["factory_name"].lower()))
+        previous_score, rank = None, 0
+        for position, row in enumerate(factories, start=1):
+            if row["global_score"] != previous_score:
+                rank, previous_score = position, row["global_score"]
+            row["rank"] = rank
+        scores = [r["global_score"] for r in factories if r["global_score"] is not None]
+        rankings.append({
+            "standard": group["standard"],
+            "factory_count": len(factories),
+            "best_score": max(scores) if scores else None,
+            "average_score": round(sum(scores) / len(scores), 2) if scores else None,
+            "factories": factories,
+        })
+    return sorted(rankings, key=lambda g: g["standard"].lower())
 
 
 @router.get("/factories/{factory_id}")

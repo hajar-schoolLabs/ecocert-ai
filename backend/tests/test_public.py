@@ -140,3 +140,27 @@ def test_factory_filters_and_detail(client):
     assert client.get(f"/api/public/factories/{fid}").json()["factory_name"] == "Atlas Plant"
     assert client.get("/api/public/factories/9999").status_code == 404
     assert client.get("/api/public/factories/2").status_code == 404  # usine dont la demande est refusée
+
+
+def test_rankings_group_the_certified_factories_by_standard(client):
+    rankings = client.get("/api/public/rankings").json()
+    assert [g["standard"] for g in rankings] == ["Gold Eco Label"]
+    group = rankings[0]
+    assert group["factory_count"] == 2 and group["best_score"] == 90.0 and group["average_score"] == 90.0
+    # Same score: same rank, then by name
+    assert [(r["factory_name"], r["rank"]) for r in group["factories"]] == [
+        ("Atlas Plant", 1), ("Corrections Plant", 1)]
+
+
+def test_rankings_order_by_score_with_shared_ranks(monkeypatch):
+    rows = [
+        {"factory_name": name, "standard": standard, "global_score": score}
+        for name, standard, score in [("B", "Gold", 80.0), ("A", "Gold", 92.0), ("C", "Gold", 80.0),
+                                      ("D", "Gold", 70.0), ("E", "Green", 95.0)]
+    ]
+    monkeypatch.setattr(public, "_certified_rows", lambda db: [dict(r) for r in rows])
+    rankings = public.public_rankings(db=None)
+    assert [g["standard"] for g in rankings] == ["Gold", "Green"]
+    assert [(r["factory_name"], r["rank"]) for r in rankings[0]["factories"]] == [
+        ("A", 1), ("B", 2), ("C", 2), ("D", 4)]
+    assert rankings[0]["average_score"] == 80.5
