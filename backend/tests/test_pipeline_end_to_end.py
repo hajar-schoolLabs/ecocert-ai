@@ -33,6 +33,7 @@ from app.models.factory import Factory
 from app.models.standard import Standard
 from app.models.standard_version import StandardVersion
 from app.models.user import User
+from app.services import agent_orchestrator
 from app.services.agent_orchestrator import run_application_pipeline
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -181,6 +182,32 @@ def test_pipeline_runs_agents_2_to_5_and_completes_the_request(
     assert all(row.status == AgentStatus.COMPLETED for row in rows.values())
 
 
+@pytest.fixture
+def notified(monkeypatch):
+    calls = []
+    monkeypatch.setattr(agent_orchestrator.notification_service, "notify_analysis_finished",
+                        lambda db, analysis_id: calls.append(db.get(Analysis, analysis_id).status))
+    return calls
+
+
+def test_the_admins_are_emailed_when_the_analysis_completes(
+    db_session, admin, application, fake_ollama, notified,
+):
+    run(db_session, application, admin)
+    assert notified == [AnalysisStatus.COMPLETED]
+
+
+def test_the_admins_are_emailed_when_the_analysis_fails(
+    db_session, admin, application, fake_ollama, notified, monkeypatch,
+):
+    def scoring_fails(db, analysis_id):
+        raise ValueError("Agent 4 failed")
+    monkeypatch.setattr(agent_orchestrator, "execute_agent_4", scoring_fails)
+    with pytest.raises(ValueError):
+        run(db_session, application, admin)
+    assert notified == [AnalysisStatus.ERROR]
+
+
 def test_pipeline_compares_the_sensor_logs(db_session, admin, application, fake_ollama):
     """The orchestrator must tell Agent 3 which CSV columns hold the date and the pollutants."""
     result = run(db_session, application, admin)
@@ -221,8 +248,13 @@ def test_a_failing_agent_sets_the_request_to_error(db_session, admin, applicatio
     monkeypatch.setattr(agent_5_report, "_get_ollama_client", lambda: FakeAgent5Client())
     # Agent 3 keeps going when the model fails (the documents need review);
     # make Agent 4 fail instead, to check the error path of the orchestrator.
-    application.standard_version.extracted_criteria = None
-    db_session.commit()
+    # application.standard_version.extracted_criteria = None
+    # db_session.commit()
+    # Missing criteria are now refused before the analysis starts (see the test below),
+    # so Agent 4 is made to fail directly.
+    def scoring_fails(db, analysis_id):
+        raise ValueError("Agent 4 failed")
+    monkeypatch.setattr(agent_orchestrator, "execute_agent_4", scoring_fails)
 
     with pytest.raises(Exception):
         run(db_session, application, admin)
@@ -235,6 +267,24 @@ def test_a_failing_agent_sets_the_request_to_error(db_session, admin, applicatio
     changes = [h.to_status for h in db_session.query(ApplicationStatusHistory)
                .filter_by(application_id=application.id).order_by(ApplicationStatusHistory.id)]
     assert changes == [ApplicationStatus.PROCESSING, ApplicationStatus.ERROR]
+
+
+def test_a_standard_without_criteria_is_refused_before_any_agent_runs(
+    client, db_session, admin, login, application, monkeypatch,
+):
+    monkeypatch.setattr(settings, "AI_ENABLED", True)
+    monkeypatch.setattr(settings, "USE_WORKER", False)
+    application.standard_version.extracted_criteria = None
+    db_session.commit()
+
+    response = client.post(f"/api/agents/pipelines/applications/{application.id}/run",
+                           headers=login(admin.email))
+
+    assert response.status_code == 400
+    assert "no criteria extracted by Agent 1" in response.json()["detail"]
+    db_session.expire_all()
+    assert db_session.query(Analysis).filter_by(application_id=application.id).count() == 0
+    assert db_session.get(type(application), application.id).status == ApplicationStatus.PENDING
 
 
 def test_only_an_admin_can_start_the_pipeline(client, register_and_login, application):
@@ -270,6 +320,11 @@ def test_the_admin_detail_shows_the_latest_analysis(
     # Agent 5 now copies the recommendation of Agent 4 (not the fake LLM answer)
     assert latest["report"]["recommendation"] == latest["recommendation"]
     assert latest["report"]["score"] == round(latest["global_score"])
+    # Explainability: the same pollutants in the report and in the Agent 4 view
+    codes = [row["code"] for row in latest["scoring"]["pollutant_details"]]
+    assert {"NOx", "SO2", "PM"} <= set(codes)
+    assert [row["code"] for row in latest["report"]["pollutant_details"]] == codes
+    assert round(sum(latest["scoring"]["score_breakdown"].values()), 2) == latest["global_score"]
 
 
 def test_a_pdf_as_sensor_logs_gives_a_clear_error(db_session, admin, application, storage, fake_ollama):
@@ -286,3 +341,39 @@ def test_a_pdf_as_sensor_logs_gives_a_clear_error(db_session, admin, application
     db_session.expire_all()
     analysis = db_session.query(Analysis).filter_by(application_id=application.id).one()
     assert "report.pdf" in analysis.error_message and "codec" not in analysis.error_message
+
+
+def test_the_admin_downloads_the_report_as_pdf(
+    client, admin, login, register_and_login, db_session, application, fake_ollama,
+):
+    run(db_session, application, admin)
+    url = f"/api/admin/applications/{application.id}/report.pdf"
+
+    response = client.get(url, headers=login(admin.email))
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.content.startswith(b"%PDF")
+    assert client.get(url, headers=register_and_login("other@example.com")).status_code == 403
+
+
+def test_the_factory_result_has_the_score_breakdown(
+    client, admin, login, db_session, application, fake_ollama,
+):
+    run(db_session, application, admin)
+    result = client.get(f"/api/applications/{application.id}/result",
+                        headers=login("atlas@example.com", "Password123!")).json()
+
+    assert set(result["score_breakdown"]) == {"pollutants", "coherence", "permit",
+                                              "additional", "inspection", "history"}
+    assert round(sum(result["score_breakdown"].values()), 2) == float(result["global_score"])
+
+
+def test_the_factory_result_shows_its_declared_values(
+    client, admin, login, db_session, application, fake_ollama,
+):
+    run(db_session, application, admin)
+    result = client.get(f"/api/applications/{application.id}/result",
+                        headers=login("atlas@example.com", "Password123!")).json()
+    values = {row["code"]: row["retained_value"] for row in result["criteria"]}
+    assert all(value is not None for code, value in values.items() if code in {"NOx", "SO2", "PM"})
+    assert all("sensor_value" not in row for row in result["criteria"])

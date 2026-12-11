@@ -11,6 +11,7 @@ from pathlib import Path
 from loguru import logger
 
 from app.core.config import settings
+from app.agents.llm_client import active_model_name, chat_json
 from app.agents.output_schemas.agent_5_schema import ReportResult
 
 PROMPT_PATH = Path(__file__).parent / "prompts" / "agent_5_report.txt"
@@ -133,6 +134,44 @@ def _inconsistency_texts(agent_3_output: dict) -> list[str]:
     return texts
 
 
+def _number(value) -> float | None:
+    try:
+        return float(value) if value is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _pollutant_details(agent_4_output: dict) -> list[dict]:
+    """For each pollutant: value, limit, gap to the limit and points won (spec §9)."""
+    details = []
+    for row in agent_4_output.get("criteria_results") or []:
+        if not isinstance(row, dict) or not row.get("code"):
+            continue
+        code, unit = row["code"], row.get("unit") or ""
+        value = _number(row.get("retained_value", row.get("declared_value")))
+        limit = _number(row.get("limit"))
+        gap = round((value - limit) / limit * 100, 1) if value is not None and limit else None
+        points, max_points = _number(row.get("points")) or 0.0, _number(row.get("max_points")) or 0.0
+        status = row.get("compliance_status") or "UNDETERMINED"
+        if value is None:
+            explanation = f"{code}: no value declared, so it needs review and wins 0 of {max_points:g} points."
+        else:
+            side = f"{abs(gap):g}% {'above' if gap > 0 else 'below'} the limit" if gap is not None else "compared with the limit"
+            explanation = (
+                f"{code}: {value:g} {unit} is {side} of {limit:g} {unit}: "
+                f"{points:g} of {max_points:g} points."
+            ).replace("  ", " ")
+        if row.get("is_blocking") and status == "NON_COMPLIANT":
+            explanation += " Blocking criterion: the request cannot be certified."
+        details.append({
+            "code": code, "unit": unit or None, "value": value, "limit": limit,
+            "gap_percent": gap, "compliance_status": status, "points": points,
+            "max_points": max_points, "is_blocking": bool(row.get("is_blocking")),
+            "explanation": explanation,
+        })
+    return details
+
+
 def _facts_from_agents(agent_3_output: dict, agent_4_output: dict) -> dict:
     """Report fields that are copied from Agents 3 and 4, not written by the LLM."""
     score = agent_4_output.get("overall_score")
@@ -150,6 +189,11 @@ def _facts_from_agents(agent_3_output: dict, agent_4_output: dict) -> dict:
         "inconsistencies": _inconsistency_texts(agent_3_output),
         "permit_status": _permit_status(agent_3_output),
         "inspection_status": _inspection_status(agent_3_output),
+        "pollutant_details": _pollutant_details(agent_4_output),
+        "score_breakdown": {
+            key: float(value) for key, value in (agent_4_output.get("score_breakdown") or {}).items()
+            if _number(value) is not None
+        },
     }
 
 
@@ -226,26 +270,24 @@ async def run_agent_5(
         "{agent_4_output}", json.dumps(agent_4_output, ensure_ascii=False)
     )
 
-    logger.info("🤖 Agent 5 - Calling Ollama for report generation")
+    logger.info(f"🤖 Agent 5 - Calling {settings.LLM_PROVIDER} ({active_model_name()}) for report generation")
     logger.info(f"   Score from Agent 4: {agent_4_output.get('overall_score')}")
     logger.info(f"   Decision from Agent 4: {agent_4_output.get('decision')}")
 
-    try:
-        client = _get_ollama_client()
-        response = client.chat(
-            model=settings.OLLAMA_MODEL,
-            messages=[{"role": "user", "content": prompt}],
-            format="json",
-            options={
-                "temperature": 0.3,  # Slightly higher for natural language
-                "num_predict": 2000,  # Reports are longer
-            },
-        )
-    except Exception as e:
-        logger.error(f"❌ Ollama call failed: {e}")
-        raise RuntimeError(f"Ollama unreachable: {e}")
+    ollama_client = None
+    if (settings.LLM_PROVIDER or "ollama").strip().lower() == "ollama":
+        try:
+            ollama_client = _get_ollama_client()
+        except Exception as e:
+            logger.error(f"❌ Ollama client init failed: {e}")
+            raise RuntimeError(f"Ollama unreachable: {e}")
 
-    raw_content = response["message"]["content"]
+    raw_content = chat_json(
+        prompt,
+        temperature=0.3,  # Slightly higher for natural language
+        max_tokens=2000,  # Reports are longer
+        ollama_client=ollama_client,
+    )
     logger.debug(f"Raw LLM response (first 500 chars): {raw_content[:500]}...")
 
     # Parse JSON
@@ -254,23 +296,19 @@ async def run_agent_5(
     except ValueError as e:
         logger.warning("Primary Agent 5 JSON response was malformed; requesting repair")
         repair_prompt = (
-            # "Repair the text into exactly one valid Agent 5 certification report JSON object. "
-            # "Copy the Agent 4 score and decision exactly. Return ONLY JSON.\n"
             "Repair the text into exactly one valid JSON object with the keys "
             '"factory_summary" (string), "analysis" (list of strings) and "conclusion" (string). '
             "Return ONLY JSON.\n"
             f"{raw_content}"
         )
         try:
-            repair_response = client.chat(
-                model=settings.OLLAMA_MODEL,
-                messages=[{"role": "user", "content": repair_prompt}],
-                format="json",
-                options={"temperature": 0.0, "num_predict": 2000},
+            repaired_content = chat_json(
+                repair_prompt,
+                temperature=0.0,
+                max_tokens=2000,
+                ollama_client=ollama_client,
             )
-            parsed = _parse_report_json(
-                repair_response["message"]["content"].strip()
-            )
+            parsed = _parse_report_json(repaired_content.strip())
         except Exception as repair_error:
             logger.error(f"❌ Invalid JSON from LLM: {e}")
             logger.error(f"Raw content: {raw_content}")

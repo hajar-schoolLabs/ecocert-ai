@@ -19,6 +19,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, joinedload, selectinload
 
+from app.agents.agent_5_report import _pollutant_details
 from app.core.database import get_db
 from app.core.dependencies import require_admin
 from app.core.storage import StoragePathError, resolve_storage_path
@@ -134,8 +135,21 @@ def _latest_analysis(a: Application) -> dict | None:
             for code in AGENT_ORDER if code in executions
         ],
         "report": report,
+        # Explainability from Agent 4: also shown for reports written before Agent 5 had it
+        "scoring": _scoring(executions.get(AgentCode.SCORING)),
         # The admin decision taken on this analysis, if any
         "decision": _decision(analysis),
+    }
+
+
+def _scoring(execution) -> dict | None:
+    """Score breakdown and per-pollutant explanation of a completed Agent 4."""
+    output = execution.output_json if execution is not None else None
+    if not isinstance(output, dict):
+        return None
+    return {
+        "score_breakdown": output.get("score_breakdown") or {},
+        "pollutant_details": _pollutant_details(output),
     }
 
 
@@ -202,6 +216,7 @@ def get_document_file(
 
 
 @router.get("/{application_id}/report/pdf")
+@router.get("/{application_id}/report.pdf")
 def get_report_pdf(
     application_id: int,
     db: Session = Depends(get_db),
@@ -209,7 +224,11 @@ def get_report_pdf(
     """Download the final certification report (Agent 5) as a PDF."""
     a = (
         db.query(Application)
-        .options(*_load(), selectinload(Application.analyses).selectinload(Analysis.decision))
+        .options(
+            *_load(),
+            selectinload(Application.analyses).selectinload(Analysis.decision),
+            selectinload(Application.analyses).selectinload(Analysis.agent_executions),
+        )
         .filter(Application.id == application_id, Application.status != AS.DRAFT)
         .first()
     )
@@ -226,6 +245,14 @@ def get_report_pdf(
         report_data = json.loads(latest.report)
     except Exception as exc:
         raise HTTPException(500, f"Malformed analysis report: {exc}")
+
+    executions = {e.agent_code: e for e in latest.agent_executions}
+    scoring = _scoring(executions.get(AgentCode.SCORING))
+    if scoring:
+        if not report_data.get("pollutant_details"):
+            report_data["pollutant_details"] = scoring["pollutant_details"]
+        if not report_data.get("score_breakdown"):
+            report_data["score_breakdown"] = scoring["score_breakdown"]
 
     pdf_bytes = generate_certification_report_pdf(a, latest, report_data)
     filename = f"certification_report_request_{application_id}.pdf"

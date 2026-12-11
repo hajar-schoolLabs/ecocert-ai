@@ -3,6 +3,7 @@ import json
 from datetime import datetime, timezone
 from io import BytesIO
 from typing import Any, Optional
+from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -165,15 +166,15 @@ def generate_certification_report_pdf(
     meta_data = [
         [
             Paragraph("Factory / Facility", meta_label_style),
-            Paragraph(f"<b>{factory_name}</b>", meta_val_style),
+            Paragraph(f"<b>{escape(str(factory_name))}</b>", meta_val_style),
             Paragraph("Standard / Label", meta_label_style),
-            Paragraph(f"<b>{standard_name}</b> (v{version_num})", meta_val_style),
+            Paragraph(f"<b>{escape(str(standard_name))}</b> (v{escape(str(version_num))})", meta_val_style),
         ],
         [
             Paragraph("Sector & Country", meta_label_style),
-            Paragraph(f"{factory_sector} · {factory_country}", meta_val_style),
+            Paragraph(f"{escape(str(factory_sector))} · {escape(str(factory_country))}", meta_val_style),
             Paragraph("Analysis Attempt", meta_label_style),
-            Paragraph(f"Attempt #{analysis.attempt_number}", meta_val_style),
+            Paragraph(f"Attempt #{escape(str(analysis.attempt_number))}", meta_val_style),
         ],
         [
             Paragraph("Submission Date", meta_label_style),
@@ -184,7 +185,7 @@ def generate_certification_report_pdf(
                 meta_val_style,
             ),
             Paragraph("Evaluation Date", meta_label_style),
-            Paragraph(eval_date, meta_val_style),
+            Paragraph(escape(str(eval_date)), meta_val_style),
         ],
     ]
 
@@ -270,7 +271,7 @@ def generate_certification_report_pdf(
     # 4. Summary & Context
     summary_text = report_data.get("factory_summary") or "No factory summary available."
     story.append(Paragraph("1. Executive Summary", section_heading))
-    story.append(Paragraph(summary_text, body_style))
+    story.append(Paragraph(escape(str(summary_text)), body_style))
     story.append(Spacer(1, 8))
 
     # 5. Key Analysis Points
@@ -278,7 +279,7 @@ def generate_certification_report_pdf(
     if analysis_points:
         story.append(Paragraph("2. Detailed Findings", section_heading))
         for pt in analysis_points:
-            story.append(Paragraph(f"• {pt}", bullet_style))
+            story.append(Paragraph(f"• {escape(str(pt))}", bullet_style))
         story.append(Spacer(1, 8))
 
     # 6. Environmental Criteria & Compliance Status
@@ -288,14 +289,14 @@ def generate_certification_report_pdf(
     permit_status = (report_data.get("permit_status") or "-").replace("_", " ").title()
     inspection_status = (report_data.get("inspection_status") or "-").replace("_", " ").title()
 
-    comp_str = ", ".join(compliant_pollutants) if compliant_pollutants else "None declared / verified"
-    non_comp_str = ", ".join(non_compliant_pollutants) if non_compliant_pollutants else "None (All compliant)"
+    comp_str = ", ".join(escape(str(p)) for p in compliant_pollutants) if compliant_pollutants else "None declared / verified"
+    non_comp_str = ", ".join(escape(str(p)) for p in non_compliant_pollutants) if non_compliant_pollutants else "None (All compliant)"
 
     criteria_table_data = [
         [Paragraph("Compliant Pollutants", meta_label_style), Paragraph(comp_str, body_style)],
         [Paragraph("Exceeded Pollutants", meta_label_style), Paragraph(f"<font color='#B91C1C'><b>{non_comp_str}</b></font>", body_style)],
-        [Paragraph("Operating Permit Status", meta_label_style), Paragraph(permit_status, body_style)],
-        [Paragraph("Inspection Report Status", meta_label_style), Paragraph(inspection_status, body_style)],
+        [Paragraph("Operating Permit Status", meta_label_style), Paragraph(escape(permit_status), body_style)],
+        [Paragraph("Inspection Report Status", meta_label_style), Paragraph(escape(inspection_status), body_style)],
     ]
     crit_table = Table(criteria_table_data, colWidths=[160, 355])
     crit_table.setStyle(
@@ -314,12 +315,99 @@ def generate_certification_report_pdf(
     story.append(crit_table)
     story.append(Spacer(1, 8))
 
+    # Explainability: score breakdown and pollutant-by-pollutant table (when present)
+    breakdown = report_data.get("score_breakdown") or {}
+    if isinstance(breakdown, dict) and breakdown:
+        score_parts = [
+            ("pollutants", "Pollutants", 40),
+            ("coherence", "Declared vs measured", 20),
+            ("permit", "Permit", 15),
+            ("additional", "Other pollutants", 10),
+            ("inspection", "Inspection", 10),
+            ("history", "History", 5),
+        ]
+        bd_rows = [[
+            Paragraph("Score Component", meta_label_style),
+            Paragraph("Points", meta_label_style),
+            Paragraph("Maximum", meta_label_style),
+        ]]
+        for key, label, max_pts in score_parts:
+            if key in breakdown:
+                bd_rows.append([
+                    Paragraph(label, body_style),
+                    Paragraph(f"{float(breakdown[key]):g}", body_style),
+                    Paragraph(f"{max_pts}", body_style),
+                ])
+        if len(bd_rows) > 1:
+            bd_table = Table(bd_rows, colWidths=[275, 120, 120])
+            bd_table.setStyle(
+                TableStyle(
+                    [
+                        ("BACKGROUND", (0, 0), (-1, 0), BG_LIGHT),
+                        ("BOX", (0, 0), (-1, -1), 1, BORDER_COLOR),
+                        ("INNERGRID", (0, 0), (-1, -1), 0.5, BORDER_COLOR),
+                        ("TOPPADDING", (0, 0), (-1, -1), 4),
+                        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                        ("LEFTPADDING", (0, 0), (-1, -1), 8),
+                        ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+                    ]
+                )
+            )
+            story.append(bd_table)
+            story.append(Spacer(1, 8))
+
+    pollutant_details = report_data.get("pollutant_details") or []
+    if pollutant_details:
+        p_rows = [[
+            Paragraph("Pollutant", meta_label_style),
+            Paragraph("Value", meta_label_style),
+            Paragraph("Limit", meta_label_style),
+            Paragraph("Gap", meta_label_style),
+            Paragraph("Points", meta_label_style),
+            Paragraph("Explanation", meta_label_style),
+        ]]
+        for row in pollutant_details:
+            unit = row.get("unit") or ""
+            val = "-" if row.get("value") is None else f"{float(row['value']):g} {unit}".strip()
+            lim = "-" if row.get("limit") is None else f"{float(row['limit']):g} {unit}".strip()
+            gap = row.get("gap_percent")
+            gap_str = "-" if gap is None else f"{abs(float(gap)):g}% {'above' if float(gap) > 0 else 'below'}"
+            pts_str = f"{float(row.get('points') or 0):g} / {float(row.get('max_points') or 0):g}"
+            code_lbl = escape(str(row.get("code") or "-"))
+            if row.get("is_blocking"):
+                code_lbl += " (Blocking)"
+            p_rows.append([
+                Paragraph(f"<b>{code_lbl}</b>", body_style),
+                Paragraph(escape(val), body_style),
+                Paragraph(escape(lim), body_style),
+                Paragraph(escape(gap_str), body_style),
+                Paragraph(escape(pts_str), body_style),
+                Paragraph(escape(str(row.get("explanation") or "")), body_style),
+            ])
+        p_table = Table(p_rows, colWidths=[68, 62, 62, 68, 55, 200])
+        p_table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), BG_LIGHT),
+                    ("BOX", (0, 0), (-1, -1), 1, BORDER_COLOR),
+                    ("INNERGRID", (0, 0), (-1, -1), 0.5, BORDER_COLOR),
+                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                    ("TOPPADDING", (0, 0), (-1, -1), 4),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 5),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+                ]
+            )
+        )
+        story.append(p_table)
+        story.append(Spacer(1, 8))
+
     # 7. Inconsistencies (if any)
     inconsistencies = report_data.get("inconsistencies") or []
     story.append(Paragraph("4. Data Inconsistencies & Verification Alerts", section_heading))
     if inconsistencies:
         for inc in inconsistencies:
-            story.append(Paragraph(f"• <font color='#B45309'>{inc}</font>", bullet_style))
+            story.append(Paragraph(f"• <font color='#B45309'>{escape(str(inc))}</font>", bullet_style))
     else:
         story.append(Paragraph("No sensor-to-declaration inconsistencies detected.", body_style))
     story.append(Spacer(1, 8))
@@ -332,7 +420,7 @@ def generate_certification_report_pdf(
         dec_data = [
             [
                 Paragraph("Decision Awarded", meta_label_style),
-                Paragraph(f"<b>{decision_obj.decision.value}</b>", body_style),
+                Paragraph(f"<b>{escape(str(decision_obj.decision.value))}</b>", body_style),
                 Paragraph("Decided Date", meta_label_style),
                 Paragraph(dec_date, body_style),
             ],
@@ -344,7 +432,7 @@ def generate_certification_report_pdf(
             ],
             [
                 Paragraph("Official Justification", meta_label_style),
-                Paragraph(decision_obj.justification or "-", body_style),
+                Paragraph(escape(str(decision_obj.justification or "-")), body_style),
                 Paragraph("", meta_label_style),
                 Paragraph("", body_style),
             ],
@@ -376,7 +464,7 @@ def generate_certification_report_pdf(
                     "6. Conclusion" if decision_obj else "5. Conclusion",
                     section_heading,
                 ),
-                Paragraph(conclusion_text, body_style),
+                Paragraph(escape(str(conclusion_text)), body_style),
                 Spacer(1, 14),
                 HRFlowable(
                     width="100%",

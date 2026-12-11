@@ -1,7 +1,26 @@
 """Pydantic schema for Agent 5 output - report validation."""
-from typing import List, Literal
+from typing import Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
+
+
+class PollutantDetail(BaseModel):
+    """Explainability (spec §9): value, limit, gap and score contribution of one pollutant.
+
+    Copied from Agent 4 (criteria_results), never written by the LLM.
+    """
+    code: str
+    unit: Optional[str] = None
+    value: Optional[float] = Field(None, description="Value retained by Agent 4")
+    limit: Optional[float] = None
+    gap_percent: Optional[float] = Field(
+        None, description="(value - limit) / limit x 100: negative = below the limit"
+    )
+    compliance_status: str
+    points: float = 0
+    max_points: float = 0
+    is_blocking: bool = False
+    explanation: str
 
 
 class ReportResult(BaseModel):
@@ -44,6 +63,9 @@ class ReportResult(BaseModel):
     conclusion: str = Field(
         ..., description="Final conclusion in 2-3 sentences"
     )
+    # Explainability: one row per pollutant and the points of each part of the score
+    pollutant_details: List[PollutantDetail] = Field(default_factory=list)
+    score_breakdown: Dict[str, float] = Field(default_factory=dict)
 
     @field_validator("recommendation", mode="before")
     @classmethod
