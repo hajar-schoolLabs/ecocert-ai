@@ -11,6 +11,7 @@ from pathlib import Path
 from loguru import logger
 
 from app.core.config import settings
+from app.agents.llm_client import active_model_name, chat_json
 from app.agents.output_schemas.agent_1_schema import StandardCriteria
 
 # ─── Load prompt from file ───
@@ -166,27 +167,14 @@ def run_agent_1(document_text: str) -> StandardCriteria:
     selected_text = _select_relevant_text(document_text)
     prompt = prompt_template.replace("{document_text}", selected_text)
 
-    logger.info(f" Agent 1 - Calling Ollama ({settings.OLLAMA_MODEL})")
+    logger.info(f" Agent 1 - Calling {settings.LLM_PROVIDER} ({active_model_name()})")
     logger.info(f" Document size: {len(selected_text)} chars")
 
-    try:
-        import ollama
-
-        client = ollama.Client(host=settings.OLLAMA_HOST)
-        response = client.chat(
-                model=settings.OLLAMA_MODEL,
-                messages=[{"role": "user", "content": prompt}],
-                format="json",  # Force JSON output
-                options={
-                    "temperature": 0.1,  # Low temperature for factual extraction
-                    "num_predict": 1000,
-                },
-            )
-    except Exception as e:
-        logger.error(f"❌ Ollama call failed: {e}")
-        raise RuntimeError(f"Ollama unreachable: {e}")
-
-    raw_content = response["message"]["content"]
+    raw_content = chat_json(
+        prompt,
+        temperature=0.1,  # Low temperature for factual extraction
+        max_tokens=1000,
+    )
     logger.debug(f"Raw LLM response: {raw_content[:500]}...")
 
     # Parse JSON

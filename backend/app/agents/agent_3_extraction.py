@@ -7,6 +7,7 @@ from loguru import logger
 from pydantic import ValidationError
 
 from app.agents.document_readers import PDFPageText
+from app.agents.llm_client import active_model_name, chat_json, strip_json_fences
 from app.agents.output_schemas.agent_3_schema import ExtractedDocumentFacts
 from app.core.config import settings
 
@@ -42,32 +43,21 @@ def run_agent_3_document_extraction(
     )
 
     logger.info(
-        "Agent 3 - Extracting facts with Ollama model {} from {} pages",
-        settings.OLLAMA_MODEL,
+        "Agent 3 - Extracting facts with {} ({}) from {} pages",
+        settings.LLM_PROVIDER,
+        active_model_name(),
         len(pages),
     )
 
-    try:
-        import ollama
-
-        client = ollama.Client(host=settings.OLLAMA_HOST)
-        response = client.chat(
-            model=settings.OLLAMA_MODEL,
-            messages=[{"role": "user", "content": prompt}],
-            format=ExtractedDocumentFacts.model_json_schema(),
-            options={"temperature": 0.1, "num_predict": 1200},
-        )
-    except Exception as exc:
-        logger.error("Agent 3 Ollama call failed: {}", exc)
-        raise RuntimeError(f"Ollama unavailable for Agent 3: {exc}") from exc
+    raw_content = chat_json(
+        prompt,
+        temperature=0.1,
+        max_tokens=1200,
+        json_schema=ExtractedDocumentFacts.model_json_schema(),
+    )
 
     try:
-        raw_content = response["message"]["content"]
-    except (KeyError, TypeError) as exc:
-        raise RuntimeError("Ollama returned an unexpected response") from exc
-
-    try:
-        return ExtractedDocumentFacts.model_validate_json(raw_content)
+        return ExtractedDocumentFacts.model_validate_json(strip_json_fences(raw_content))
     except (ValidationError, ValueError, TypeError) as exc:
         logger.error("Agent 3 received invalid structured document facts: {}", exc)
-        raise ValueError(f"Invalid document facts from Ollama: {exc}") from exc
+        raise ValueError(f"Invalid document facts from LLM: {exc}") from exc

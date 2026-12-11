@@ -25,9 +25,18 @@ class Settings(BaseSettings):
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440  # 24h
 
     # ─── AI / Agents ───
-    AI_ENABLED: bool = False  # Set to true when CrewAI/Ollama is installed
+    AI_ENABLED: bool = False  # Set to true when Ollama or an LLM API is configured
+    LLM_PROVIDER: str = "ollama"  # "ollama" or "openai_compatible"
+    LLM_API_KEY: str = ""
+    LLM_API_BASE_URL: str = "https://api.groq.com/openai/v1"
+    LLM_MODEL: str = ""  # Overrides OLLAMA_MODEL when set
+    LLM_TIMEOUT_SECONDS: float = 120.0
     OLLAMA_HOST: str = "http://localhost:11434"
     OLLAMA_MODEL: str = "mistral:7b"
+
+    @property
+    def active_llm_model(self) -> str:
+        return self.LLM_MODEL.strip() or self.OLLAMA_MODEL
 
     # ─── File Upload ───
     UPLOAD_DIR: str = "./storage"

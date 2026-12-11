@@ -54,7 +54,8 @@ def health():
     return {
         "status": "ok",
         "app": settings.APP_NAME,
-        "model": settings.OLLAMA_MODEL,
+        "provider": settings.LLM_PROVIDER,
+        "model": settings.active_llm_model,
         "ai_enabled": settings.AI_ENABLED,
     }
 

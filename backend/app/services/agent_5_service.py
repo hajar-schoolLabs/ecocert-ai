@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from loguru import logger
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.models.analysis import Analysis
 from app.models.agent_execution import AgentExecution
 from app.models.enums import AgentCode, AgentStatus
@@ -58,7 +59,7 @@ async def execute_agent_5_for_analysis(
     execution.status = AgentStatus.PROCESSING
     execution.output_json = None
     execution.error_message = None
-    execution.model = "mistral:7b"
+    execution.model = settings.active_llm_model
     # execution.prompt_version = "agent-5-v1"
     execution.prompt_version = "agent-5-v2"  # facts from Agents 3-4, LLM writes the text
     execution.started_at = datetime.now(timezone.utc)

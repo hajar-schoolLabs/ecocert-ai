@@ -65,7 +65,7 @@ def execute_agent_3_for_analysis(
     execution.status = AgentStatus.PROCESSING
     execution.output_json = None
     execution.error_message = None
-    execution.model = settings.OLLAMA_MODEL
+    execution.model = settings.active_llm_model
     execution.prompt_version = AGENT_3_PROMPT_VERSION
     execution.started_at = datetime.now(timezone.utc)
     execution.finished_at = None

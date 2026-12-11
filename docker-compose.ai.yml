@@ -6,6 +6,11 @@ services:
         REQUIREMENTS_FILE: requirements-ai.txt
     environment:
       AI_ENABLED: "true"
+      LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_API_BASE_URL: ${LLM_API_BASE_URL:-https://api.groq.com/openai/v1}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-120}
       OLLAMA_HOST: http://ollama:11434
       # The analysis is queued in Redis and run by the worker below
       USE_WORKER: "true"
@@ -27,6 +32,11 @@ services:
       APP_ENV: ${APP_ENV:-development}
       SECRET_KEY: ${SECRET_KEY:-dev-only-change-this-secret}
       AI_ENABLED: "true"
+      LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_API_BASE_URL: ${LLM_API_BASE_URL:-https://api.groq.com/openai/v1}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-120}
       DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-ecocert}:${POSTGRES_PASSWORD:-ecocert_dev_password}@db:5432/${POSTGRES_DB:-ecocert}
       REDIS_URL: redis://redis:6379/0
       OLLAMA_HOST: http://ollama:11434
