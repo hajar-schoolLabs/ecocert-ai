@@ -71,3 +71,9 @@ docker compose exec backend pytest -q tests/test_standards_routes.py
 ```
 # Access the api documentation
 http://localhost:8000/docs
+
+## Update (2026-12-07)
+
+- **Close published standard version:** Added the **Close this version** button with confirmation in `frontend/static/js/pages/admin-standard-version-detail.js` and backend tests in `backend/tests/test_close_version.py`.
+- **Agent 1 extraction progress:** Added queued task polling (`waitForExtraction`) and a live `waiting` / `running` progress panel with an elapsed timer in `frontend/static/js/pages/admin-standard-version-detail.js`.
+- **Admin dashboard:** Added `GET /api/admin/stats` (`backend/app/api/routes/admin_stats.py`), backend tests (`backend/tests/test_admin_stats.py`), and the admin dashboard UI (`frontend/templates/admin/dashboard.html`, `frontend/static/js/pages/admin-dashboard.js`, `frontend/static/css/admin-dashboard.css`).
