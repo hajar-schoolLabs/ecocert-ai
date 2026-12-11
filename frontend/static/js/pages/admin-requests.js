@@ -38,7 +38,8 @@ const getAdminApplication = (id) => request(`/api/admin/applications/${encodeURI
 
 function statusLabel(status) {
   const label = REQUEST_STATUS_LABELS[status] ?? status;
-  return `<span class="badge text-bg-secondary">${UI.escape(label)}</span>`;
+  const tone = UI.APPLICATION_STATUS[status]?.tone ?? "neutral";
+  return `<span class="status-badge status-${tone}">${UI.escape(label)}</span>`;
 }
 
 function formatSize(bytes) {
@@ -53,27 +54,38 @@ function renderRequests(applications) {
     return;
   }
   const rows = applications.map((a) => `
-    <tr>
-      <!-- <td>#${UI.escape(a.id)}</td> -->
+    <tr data-request-row="${UI.escape(a.id)}">
+      <td class="batch-cell">${CAN_LAUNCH.includes(a.status) ? `
+        <input class="form-check-input" type="checkbox" data-batch-select="${UI.escape(a.id)}"
+               aria-label="Select request ${UI.escape(a.id)} (${UI.escape(a.factory.name)})"
+               ${selectedIds.has(String(a.id)) ? "checked" : ""}>` : ""}</td>
       <td>${UI.escape(a.id)}</td>
       <td class="fw-semibold">${UI.escape(a.factory.name)}
         <div class="text-secondary small fw-normal">${UI.escape(a.factory.sector)} · ${UI.escape(a.factory.country)}</div>
       </td>
       <td>${UI.escape(a.standard_name)} <span class="text-secondary">v${UI.escape(a.version_number)}</span></td>
-      <td>${statusLabel(a.status)}</td>
+      <td data-status-cell>${statusLabel(a.status)}</td>
       <td>${UI.formatDate(a.submitted_at)}</td>
       <td>${UI.escape(a.documents_count)}</td>
       <td class="text-end">
         <button class="btn btn-outline-secondary btn-sm" type="button" data-toggle-request="${UI.escape(a.id)}">Details</button>
       </td>
     </tr>
-    <tr hidden data-detail-row="${UI.escape(a.id)}"><td colspan="7" class="bg-light"></td></tr>`).join("");
+    <tr hidden data-detail-row="${UI.escape(a.id)}"><td colspan="8" class="bg-light"></td></tr>`).join("");
+
+  const launchable = applications.filter((a) => CAN_LAUNCH.includes(a.status));
+  const visible = new Set(launchable.map((a) => String(a.id)));
+  [...selectedIds].forEach((id) => { if (!visible.has(id)) selectedIds.delete(id); });
 
   requestsList.innerHTML = `
+    ${batchBar(launchable.length)}
     <div class="table-responsive">
       <table class="table align-middle">
         <thead>
           <tr>
+            <th class="batch-cell">${launchable.length ? `
+              <input class="form-check-input" type="checkbox" data-batch-all
+                     aria-label="Select all the requests that can be analysed">` : ""}</th>
             <th>No.</th><th>Factory</th><th>Standard</th><th>Status</th><th>Submitted on</th><th>Documents</th>
             <th><span class="visually-hidden">Details</span></th>
           </tr>
@@ -81,6 +93,7 @@ function renderRequests(applications) {
         <tbody>${rows}</tbody>
       </table>
     </div>`;
+  updateBatchBar();
 }
 
 function renderDetail(detail) {
@@ -148,28 +161,112 @@ function renderAgents(agents) {
   return `<ul class="list-unstyled d-grid gap-1 mb-3">${items}</ul>`;
 }
 
-function renderReport(report, detail) {
-  if (!report) return "";
-  const points = (report.analysis ?? []).map((p) => `<li>${UI.escape(p)}</li>`).join("");
-  const list = (title, values) => values?.length
-    ? `<p class="mb-1"><strong>${title}:</strong> ${values.map(UI.escape).join(", ")}</p>` : "";
+const PERMIT_TONES = {
+  valid: ["success", "Valid"], expired: ["danger", "Expired"],
+  missing: ["danger", "Missing"], needs_review: ["warning", "To review"],
+};
+const INSPECTION_TONES = {
+  compliant: ["success", "Compliant"], non_compliant: ["danger", "Non-compliant"],
+  needs_review: ["warning", "To review"],
+};
+const COMPLIANCE_TONES = { COMPLIANT: "success", NON_COMPLIANT: "danger", UNDETERMINED: "warning" };
+
+function fact(label, [tone, value]) {
+  return `<div class="report-fact tone-${tone}"><span>${UI.escape(label)}</span><strong>${UI.escape(value)}</strong></div>`;
+}
+
+function explanationTable(details) {
+  if (!details?.length) return "";
+  const rows = details.map((row) => {
+    const value = row.value === null || row.value === undefined ? "-" : `${row.value} ${row.unit ?? ""}`;
+    const limit = row.limit === null || row.limit === undefined ? "-" : `${row.limit} ${row.unit ?? ""}`;
+    return `
+      <tr class="result-row tone-${COMPLIANCE_TONES[row.compliance_status] ?? "warning"}">
+        <td class="fw-semibold">${UI.escape(row.code)}
+          ${row.is_blocking ? '<div class="blocking-tag">Blocking</div>' : ""}</td>
+        <td>${UI.escape(value)}</td>
+        <td>${UI.escape(limit)}</td>
+        <td>${UI.gapChip(row.gap_percent)}</td>
+        <td>${UI.pointsBar(row.points, row.max_points)}</td>
+        <td class="explain-text">${UI.escape(row.explanation)}</td>
+      </tr>`;
+  }).join("");
   return `
-    <div class="border rounded p-3 bg-white mt-3">
-      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-        <h4 class="h6 mb-0">Report (Agent 5)</h4>
-        <button class="btn btn-outline-danger btn-sm" type="button" data-download-report="${UI.escape(detail.id)}">
-          <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i> Save as PDF
-        </button>
+    <section>
+      <h5 class="report-section-title"><i class="bi bi-bar-chart-steps" aria-hidden="true"></i>
+        Why this score: pollutant by pollutant</h5>
+      <div class="table-responsive">
+        <table class="table explain-table align-middle">
+          <thead><tr><th>Pollutant</th><th>Value</th><th>Limit</th><th>Gap</th>
+            <th>Points</th><th>Explanation</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
       </div>
-      <p>${UI.escape(report.factory_summary ?? "")}</p>
-      ${points ? `<ul>${points}</ul>` : ""}
-      ${list("Compliant pollutants", report.compliant_pollutants)}
-      ${list("Non-compliant pollutants", report.non_compliant_pollutants)}
-      ${list("Inconsistencies", report.inconsistencies)}
-      <p class="mb-1"><strong>Permit:</strong> ${UI.escape(report.permit_status ?? "-")}
-        · <strong>Inspection:</strong> ${UI.escape(report.inspection_status ?? "-")}</p>
-      <p class="mb-0"><strong>Conclusion:</strong> ${UI.escape(report.conclusion ?? "")}</p>
-    </div>`;
+    </section>`;
+}
+
+function renderReport(report, analysis = {}, detail = {}) {
+  if (!report) return "";
+  const scoring = analysis.scoring ?? {};
+  const details = report.pollutant_details?.length ? report.pollutant_details : scoring.pollutant_details;
+  const breakdown = Object.keys(report.score_breakdown ?? {}).length
+    ? report.score_breakdown : scoring.score_breakdown;
+  const score = analysis.global_score ?? report.score;
+  const points = (report.analysis ?? []).map((p) => `<li>${UI.escape(p)}</li>`).join("");
+  const inconsistencies = (report.inconsistencies ?? []).map((p) => `<li>${UI.escape(p)}</li>`).join("");
+  const pollutantFact = (label, values, tone) =>
+    fact(label, [values?.length ? tone : "neutral", values?.length ? values.join(", ") : "None"]);
+
+  return `
+    <article class="report-card mt-2">
+      <header class="report-hero">
+        ${UI.scoreRing(score)}
+        <div>
+          <div class="report-eyebrow">AI report · Agent 5</div>
+          <h4>${UI.escape(detail.factory?.name ?? "Factory")}</h4>
+          <p class="text-secondary mb-2">${UI.escape(detail.standard_name ?? "")}
+            ${detail.version_number ? `v${UI.escape(detail.version_number)}` : ""}</p>
+          <div class="d-flex flex-wrap gap-2">
+            ${analysis.recommendation ? UI.badge(UI.RECOMMENDATION, analysis.recommendation) : ""}
+            ${report.decision ? `<span class="status-badge status-${UI.scoreTone(score)}">Proposed: ${UI.escape(report.decision)}</span>` : ""}
+          </div>
+        </div>
+        <div class="report-hero-actions">
+          <button class="btn btn-outline-danger btn-sm" type="button"
+                  data-download-report="${UI.escape(detail.id ?? "")}">
+            <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i> Save as PDF
+          </button>
+        </div>
+      </header>
+      <div class="report-body">
+        <p class="mb-0">${UI.escape(report.factory_summary ?? "")}</p>
+        <div class="report-facts">
+          ${pollutantFact("Compliant", report.compliant_pollutants, "success")}
+          ${pollutantFact("Non-compliant", report.non_compliant_pollutants, "danger")}
+          ${fact("Permit", PERMIT_TONES[report.permit_status] ?? ["neutral", report.permit_status ?? "-"])}
+          ${fact("Inspection", INSPECTION_TONES[report.inspection_status] ?? ["neutral", report.inspection_status ?? "-"])}
+        </div>
+        ${breakdown && Object.keys(breakdown).length ? `
+          <section>
+            <h5 class="report-section-title"><i class="bi bi-pie-chart" aria-hidden="true"></i>
+              Score breakdown</h5>
+            ${UI.scoreBreakdown(breakdown)}
+          </section>` : ""}
+        ${explanationTable(details)}
+        ${points ? `
+          <section>
+            <h5 class="report-section-title"><i class="bi bi-list-check" aria-hidden="true"></i> Analysis</h5>
+            <ul class="report-points">${points}</ul>
+          </section>` : ""}
+        ${inconsistencies ? `
+          <section>
+            <h5 class="report-section-title"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+              Inconsistencies</h5>
+            <ul class="report-warning-list">${inconsistencies}</ul>
+          </section>` : ""}
+        <div class="report-callout"><strong>Conclusion.</strong> ${UI.escape(report.conclusion ?? "")}</div>
+      </div>
+    </article>`;
 }
 
 function renderAnalysis(detail) {
@@ -188,7 +285,7 @@ function renderAnalysis(detail) {
       ${analysis.error_message
         ? `<div class="alert status-danger border-0 py-2">${UI.escape(analysis.error_message)}</div>` : ""}
       ${renderAgents(analysis.agents)}
-      ${renderReport(analysis.report, detail)}
+      ${renderReport(analysis.report, analysis, detail)}
       ${renderDecision(detail)}`;
   }
   return `
@@ -347,10 +444,142 @@ async function refreshStatus(id) {
     const applications = await getAdminApplications(statusSelect.value, searchInput.value.trim());
     const current = applications.find((a) => String(a.id) === String(id));
     const button = requestsList.querySelector(`[data-toggle-request="${CSS.escape(id)}"]`);
-    if (current && button) button.closest("tr").children[3].innerHTML = statusLabel(current.status);
+    if (current && button) setRowStatus(id, current.status);
   } catch {
     // The list keeps the old badge; the details already show the new status.
   }
+}
+
+/* ── Launch several requests at once ─────── */
+
+const selectedIds = new Set();
+let batchWatch = null;
+
+const runBatch = (ids) =>
+  request("/api/agents/pipelines/applications/run-batch", {
+    method: "POST",
+    json: { application_ids: ids.map(Number) },
+  });
+
+function batchBar(launchableCount) {
+  if (!launchableCount && !batchWatch) return '<div id="batch-bar" hidden></div>';
+  return `
+    <div class="batch-bar" id="batch-bar" aria-live="polite">
+      <div class="batch-bar-text">
+        <span class="batch-bar-icon"><i class="bi bi-collection-play" aria-hidden="true"></i></span>
+        <span data-batch-count>Select requests to analyse them together.</span>
+      </div>
+      <div class="batch-progress" data-batch-progress hidden></div>
+      <button class="btn btn-success btn-sm ms-auto" type="button" data-batch-launch disabled>
+        <i class="bi bi-play-fill" aria-hidden="true"></i> Launch selected
+      </button>
+    </div>`;
+}
+
+function updateBatchBar() {
+  const count = selectedIds.size;
+  const label = requestsList.querySelector("[data-batch-count]");
+  const button = requestsList.querySelector("[data-batch-launch]");
+  if (!label || !button) return;
+  label.textContent = count
+    ? `${count} request${count > 1 ? "s" : ""} selected. They run one after another.`
+    : "Select requests to analyse them together.";
+  button.disabled = count === 0 || Boolean(batchWatch);
+  requestsList.querySelector("#batch-bar")?.classList.toggle("is-active", count > 0 || Boolean(batchWatch));
+  const all = requestsList.querySelector("[data-batch-all]");
+  if (all) {
+    const boxes = requestsList.querySelectorAll("[data-batch-select]");
+    all.checked = boxes.length > 0 && [...boxes].every((box) => box.checked);
+    all.indeterminate = count > 0 && !all.checked;
+  }
+}
+
+function setRowStatus(id, status) {
+  const row = requestsList.querySelector(`[data-request-row="${CSS.escape(String(id))}"]`);
+  if (!row) return;
+  row.querySelector("[data-status-cell]").innerHTML = statusLabel(status);
+  const cell = row.querySelector(".batch-cell");
+  if (!CAN_LAUNCH.includes(status) && cell) cell.innerHTML = "";
+}
+
+function renderBatchProgress(states) {
+  const box = requestsList.querySelector("[data-batch-progress]");
+  if (!box) return;
+  const total = states.length;
+  const done = states.filter((s) => s !== "PROCESSING").length;
+  const failed = states.filter((s) => s === "ERROR").length;
+  const percent = total ? Math.round((done / total) * 100) : 0;
+  box.hidden = false;
+  box.innerHTML = `
+    <div class="d-flex justify-content-between small mb-1">
+      <span>${done} of ${total} analysed${failed ? ` · <span class="text-danger">${failed} failed</span>` : ""}</span>
+      <span>${percent}%</span>
+    </div>
+    <div class="progress" role="progressbar" aria-label="Batch progress"
+         aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100">
+      <div class="progress-bar ${done < total ? "progress-bar-striped progress-bar-animated" : ""}"
+           style="width: ${percent}%"></div>
+    </div>`;
+}
+
+async function launchSelected(button) {
+  const ids = [...selectedIds];
+  if (!ids.length) return;
+  const confirmed = window.confirm(
+    `Launch the analysis of ${ids.length} request${ids.length > 1 ? "s" : ""}? ` +
+    "The worker runs them one after another (several minutes each with the local model).",
+  );
+  if (!confirmed) return;
+  UI.setBusy(button, true);
+  let answer;
+  try {
+    answer = await runBatch(ids);
+  } catch (error) {
+    UI.setBusy(button, false);
+    UI.showAlert(error.message);
+    return;
+  }
+  selectedIds.clear();
+  const queued = answer.results.filter((r) => r.status === "queued").map((r) => String(r.application_id));
+  const refused = answer.results.filter((r) => r.status === "refused");
+  queued.forEach((id) => setRowStatus(id, "PROCESSING"));
+  requestsList.querySelectorAll("[data-batch-select]").forEach((box) => { box.checked = false; });
+  const refusedText = refused.length
+    ? ` Not started: ${refused.map((r) => `#${r.application_id} (${r.detail})`).join("; ")}.` : "";
+  UI.showAlert(`${answer.queued} analysis queued.${refusedText}`, refused.length ? "warning" : "success");
+  UI.setBusy(button, false);
+  if (queued.length) watchBatch(queued);
+  updateBatchBar();
+}
+
+/** Reads the list every 5 s and updates the badges until every queued request is done. */
+function watchBatch(ids) {
+  if (batchWatch) clearInterval(batchWatch);
+  renderBatchProgress(ids.map(() => "PROCESSING"));
+  const tick = async () => {
+    let applications;
+    try {
+      applications = await getAdminApplications("", "");
+    } catch {
+      return; // tried again at the next tick
+    }
+    const states = ids.map((id) => applications.find((a) => String(a.id) === id)?.status ?? "PROCESSING");
+    ids.forEach((id, index) => setRowStatus(id, states[index]));
+    renderBatchProgress(states);
+    if (states.every((s) => s !== "PROCESSING")) {
+      clearInterval(batchWatch);
+      batchWatch = null;
+      updateBatchBar();
+      const failed = states.filter((s) => s === "ERROR").length;
+      UI.showAlert(
+        failed ? `The batch is finished: ${failed} analysis failed. Open its details to run it again.`
+          : "The batch is finished. Open each request to read its report and decide.",
+        failed ? "warning" : "success",
+      );
+    }
+  };
+  batchWatch = setInterval(tick, POLL_DELAY_MS);
+  updateBatchBar();
 }
 
 async function loadRequests() {
@@ -421,6 +650,12 @@ requestsList.addEventListener("click", async (event) => {
     return;
   }
 
+  const batchLaunch = event.target.closest("[data-batch-launch]");
+  if (batchLaunch) {
+    launchSelected(batchLaunch);
+    return;
+  }
+
   const launch = event.target.closest("[data-run-analysis]");
   if (launch) {
     launchAnalysis(launch);
@@ -458,6 +693,22 @@ requestsList.addEventListener("submit", (event) => {
 
 // The validity date only applies to a certification
 requestsList.addEventListener("change", (event) => {
+  const box = event.target.closest("[data-batch-select]");
+  if (box) {
+    if (box.checked) selectedIds.add(box.dataset.batchSelect);
+    else selectedIds.delete(box.dataset.batchSelect);
+    updateBatchBar();
+    return;
+  }
+  if (event.target.closest("[data-batch-all]")) {
+    requestsList.querySelectorAll("[data-batch-select]").forEach((item) => {
+      item.checked = event.target.checked;
+      if (item.checked) selectedIds.add(item.dataset.batchSelect);
+      else selectedIds.delete(item.dataset.batchSelect);
+    });
+    updateBatchBar();
+    return;
+  }
   const select = event.target.closest('[data-decision-form] select[name="decision"]');
   if (!select) return;
   const certifying = select.value === "GRANTED" || select.value === "CONDITIONAL";
