@@ -21,6 +21,7 @@ from app.models.enums import (
     ApplicationStatus,
     DocumentType,
 )
+from app.services import notification_service
 from app.services.sensor_columns import detect_sensor_columns, read_csv_headers
 # from app.services.agent_2_service import execute_agent_2
 # execute_agent_2 does not exist (ImportError: the backend could not start).
@@ -85,6 +86,17 @@ def start_application_analysis(
     ):
         raise ValueError(
             f"Application {application_id} cannot be analyzed from status {application.status.value}"
+        )
+
+    # Checked before anything runs: without Agent 1 criteria, Agent 4 failed only
+    # after Agents 2 and 3 had run (about 5 minutes with mistral on CPU).
+    version = application.standard_version
+    if version is None or not version.extracted_criteria:
+        standard = version.standard.name if version is not None and version.standard else "the standard"
+        raise ValueError(
+            f"{standard} (version {version.version_number if version else '?'}) has no criteria "
+            "extracted by Agent 1. Open the standard version, run the extraction, then launch "
+            "the analysis again."
         )
 
     latest_attempt = (
@@ -213,6 +225,7 @@ async def run_analysis_agents(
         _change_status(db, application, ApplicationStatus.ANALYSIS_COMPLETED, triggered_by,
                        f"Analysis {attempt_number} completed")
         db.commit()
+        notification_service.notify_analysis_finished(db, analysis.id)
 
         return {
             "status": "success",
@@ -240,6 +253,8 @@ async def run_analysis_agents(
             _change_status(db, application, ApplicationStatus.ERROR, triggered_by,
                            f"Analysis {attempt_number} failed: {exc}"[:1000])
         db.commit()
+        if analysis is not None:
+            notification_service.notify_analysis_finished(db, analysis.id)
         # logger.exception("Pipeline failed for application %s", application_id)
         logger.exception("Pipeline failed for application {}", application_id)
         raise
