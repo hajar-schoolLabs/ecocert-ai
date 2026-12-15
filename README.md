@@ -1,79 +1,109 @@
-# ecocert-ai
-AI-powered industrial eco-certification platform
+# EcoCert AI
 
-## Docker commands
+**AI-Powered Industrial Eco-Certification & Environmental Compliance Platform**
 
-The default backend image installs the core dependencies from
-`backend/requirements.txt`. This is the recommended image for API and
-frontend development because it does not install the optional CrewAI and
-Ollama packages.
+<p align="center">
+  <img src="frontend\static\images\ecocert-logo-full.png" alt="Project logo" width="150">
+</p>
 
-Start the core project:
+EcoCert AI streamlines and automates the environmental certification lifecycle for industrial facilities. Instead of relying on slow, manual audits of dense regulatory documents, emission declarations, permits, inspection reports, and daily sensor logs, EcoCert AI coordinates a **5-agent AI pipeline** to extract rules, verify consistency, compute transparent compliance scores, and generate auditable PDF certification reports.
 
-```powershell
-docker compose up --build -d
+![Workflow](workflow.png)
+---
+
+## Why EcoCert AI? (Project Value)
+
+- **Automated Regulatory Parsing:** Converts unstructured environmental standard PDFs into structured pollutant thresholds once per standard version, ready for reuse across applications.
+- **End-to-End Document & Sensor Cross-Verification:** Cross-checks factory emission declarations against operating permits, inspection reports, and daily sensor CSV logs to detect expirations, missing records, or data inconsistencies.
+- **Transparent, Explainable Scoring:** Combines deterministic compliance scoring with per-pollutant gap explanations, point breakdowns, and blocking-criterion flags—eliminating black-box AI decisions.
+- **Flexible AI Execution:** Runs fully offline with a local **Mistral 7B** model (via Ollama) for data privacy, or connects to **Groq / OpenAI-compatible APIs** for fast cloud inference.
+- **Audit-Ready Reporting & Public Transparency:** Generates downloadable A4 PDF assessment reports for administrators and publishes certified factory rankings on the public portal.
+
+### How the 5-Agent Pipeline Works
+
+1. **Agent 1 — Standards Extraction:** Extracts pollutant limits (`NOx`, `SO2`, `PM`) and mandatory document rules from uploaded certification standard PDFs.
+2. **Agent 2 — Emission Extraction:** Extracts declared emission values from factory annual emission reports.
+3. **Agent 3 — Verification:** Validates operating permits, inspection reports, and sensor CSV coherence against declared emissions.
+4. **Agent 4 — Scoring & Decision:** Computes a deterministic 0–100 score, breakdown, and recommendation (`FAVORABLE`, `CONDITIONAL`, `UNFAVORABLE`).
+5. **Agent 5 — Explainable Report:** Produces the narrative synthesis, pollutant-level gap explanations, and downloadable PDF certification report.
+
+---
+
+## How to Run
+
+### Prerequisites
+
+- **Git** and **Docker Desktop** (with at least **8 GB RAM** allocated if running Mistral 7B locally).
+
+### 1. Clone & Configure
+
+```bash
+git clone <your-repository-url>
+cd ecocert-ai
+cp .env.example .env
 ```
 
-Start the project with the AI dependencies:
+In `.env`, choose your AI mode:
+
+- **Option A — Local AI (Mistral 7B via Ollama):** Keep `AI_ENABLED=true` and `LLM_PROVIDER=ollama`.
+- **Option B — Cloud API (Groq / OpenAI-compatible):** Set `AI_ENABLED=true`, `LLM_PROVIDER=openai_compatible`, `LLM_API_KEY=<your-key>`, and `LLM_MODEL=<model-name>`.
+- **Option C — Core App Only (No AI):** Set `AI_ENABLED=false`.
+
+### 2. Start the Platform
+
+**With AI (Backend, Frontend, PostgreSQL, Redis, Celery Worker & Ollama):**
 
 ```powershell
 docker compose -f docker-compose.yml -f docker-compose.ai.yml up --build -d
 ```
 
-The AI override changes only the backend build argument to install
-`backend/requirements-ai.txt`, which includes the core requirements plus
-the Ollama client. It also starts Ollama in Docker and connects the backend to it through the internal `ollama:11434` service address.
-
-Download the configured model into the Ollama container:
+*(First time only, if using local Mistral)* Download the model into Ollama:
 
 ```powershell
 docker compose -f docker-compose.yml -f docker-compose.ai.yml exec ollama ollama pull mistral:7b
 ```
 
-Verify the model:
+**Without AI (Core API & UI only):**
 
 ```powershell
-docker compose -f docker-compose.yml -f docker-compose.ai.yml exec ollama ollama list
+docker compose up --build -d
 ```
 
-### Prototype sensor CSV units
+Database migrations run automatically when the backend container starts.
 
-For the prototype sensor CSV files in `test_data/applications`, the `NOx`,
-`SO2`, and `PM` columns are expressed in `mg/Nm3`. The caller supplies this
-convention explicitly in each sensor column's `SensorColumnMetadata`; the CSV
-reader does not infer units and the values are not converted.
-
-If a sensor file explicitly states a different unit, pass that stated unit in
-the metadata instead. Agent 3 preserves it and reports a compatibility issue
-when it differs from the Agent 2 emission unit; it does not replace the file's
-unit or convert the values.
-
-Create the development admin used for manual API testing:
+### 3. Create an Administrator Account
 
 ```powershell
-docker compose -f docker-compose.yml -f docker-compose.ai.yml exec backend python /scripts/create_admin.py
+docker compose exec `
+  -e ADMIN_NAME="Admin" `
+  -e ADMIN_EMAIL="admin@ecocert.local" `
+  -e ADMIN_PASSWORD="Strong-Password-123!" `
+  backend python -m scripts.create_admin
 ```
 
-Default credentials are `admin@ecocert.local` and `admin123`. Override them
-with `ADMIN_EMAIL` and `ADMIN_PASSWORD` when running the command.
+*(Factory accounts can be created directly from the sign-up page on the web interface.)*
 
-Other useful commands:
+### 4. Access the Application
+
+| Service | URL |
+| :--- | :--- |
+| **Web Frontend (Public & Portals)** | http://localhost:8080 |
+| **API Documentation (Swagger UI)** | http://localhost:8000/docs |
+| **Database Viewer (Adminer)** | http://localhost:8081 |
+
+### 5. Run Tests
 
 ```powershell
-docker compose ps
-docker compose logs -f backend
-docker compose down
+docker compose exec backend pytest -q
 ```
-Test the standards api:
 
-```powershell
-docker compose exec backend pytest -q tests/test_standards_routes.py
-```
-# Access the api documentation
-http://localhost:8000/docs
+---
 
-## Update (2026-12-07)
+## Contributors
 
-- **Close published standard version:** Added the **Close this version** button with confirmation in `frontend/static/js/pages/admin-standard-version-detail.js` and backend tests in `backend/tests/test_close_version.py`.
-- **Agent 1 extraction progress:** Added queued task polling (`waitForExtraction`) and a live `waiting` / `running` progress panel with an elapsed timer in `frontend/static/js/pages/admin-standard-version-detail.js`.
-- **Admin dashboard:** Added `GET /api/admin/stats` (`backend/app/api/routes/admin_stats.py`), backend tests (`backend/tests/test_admin_stats.py`), and the admin dashboard UI (`frontend/templates/admin/dashboard.html`, `frontend/static/js/pages/admin-dashboard.js`, `frontend/static/css/admin-dashboard.css`).
+This project was built by:
+
+- **Hajar Aafane**
+- **Sanaa Assabbane**
+- **Rim Bari** 
+- **Chaima Ait Ahmed** 
