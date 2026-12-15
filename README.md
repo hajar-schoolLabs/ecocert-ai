@@ -38,7 +38,7 @@ EcoCert AI streamlines and automates the environmental certification lifecycle f
 ### 1. Clone & Configure
 
 ```bash
-git clone <your-repository-url>
+git clone https://github.com/hajar-schoolLabs/ecocert-ai.git
 cd ecocert-ai
 cp .env.example .env
 ```
